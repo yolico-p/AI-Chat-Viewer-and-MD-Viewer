@@ -1,0 +1,2587 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI 排版工作台</title>
+
+    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/KaTeX/0.16.9/katex.min.css">
+    <script defer src="https://cdn.bootcdn.net/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+    <script defer src="https://cdn.bootcdn.net/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+    <script src="https://cdn.bootcdn.net/ajax/libs/marked/9.1.6/marked.min.js"></script>
+    <script>
+        if (typeof marked === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"><\/script>');
+        }
+    </script>
+    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/highlight.js/11.9.0/styles/github.min.css" id="hljs-theme">
+    <script src="https://cdn.bootcdn.net/ajax/libs/highlight.js/11.9.0/highlight.min.js"></script>
+
+    <style>
+        :root {
+            --bg-primary: #f8f8f9;
+            --bg-secondary: #ffffff;
+            --bg-tertiary: #f3f3f4;
+            --bg-hover: #ececef;
+            --text-primary: #1c1c1e;
+            --text-secondary: #545458;
+            --text-muted: #98989d;
+            --border-color: #e5e5ea;
+            --accent-color: #6366f1;
+            --accent-hover: #4f46e5;
+            --accent-light: rgba(99,102,241,0.1);
+            --success-color: #10b981;
+            --warning-color: #f59e0b;
+            --error-color: #ef4444;
+            --code-bg: #1e1e1e;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 16px rgba(0,0,0,0.08);
+            --shadow-lg: 0 12px 32px rgba(0,0,0,0.12);
+            --radius-sm: 8px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --glass-bg: rgba(255,255,255,0.78);
+            --glass-border: rgba(229,229,234,0.6);
+            --glass-blur: blur(20px) saturate(1.3);
+            --gradient-accent: linear-gradient(135deg, #6366f1 0%, #8b5cf6 100%);
+            --gradient-success: linear-gradient(135deg, #10b981 0%, #059669 100%);
+            --gradient-warm: linear-gradient(135deg, #f59e0b 0%, #d97706 100%);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #111113;
+                --bg-secondary: #18181b;
+                --bg-tertiary: #141416;
+                --bg-hover: #222225;
+                --text-primary: #eaeaec;
+                --text-secondary: #a1a1aa;
+                --text-muted: #71717a;
+                --border-color: #2e2e33;
+                --accent-color: #818cf8;
+                --accent-hover: #6366f1;
+                --accent-light: rgba(129,140,248,0.12);
+                --success-color: #34d399;
+                --warning-color: #fbbf24;
+                --error-color: #f87171;
+                --code-bg: #0d0d0f;
+                --shadow-sm: 0 1px 3px rgba(0,0,0,0.25);
+                --shadow-md: 0 4px 16px rgba(0,0,0,0.35);
+                --shadow-lg: 0 12px 32px rgba(0,0,0,0.50);
+                --glass-bg: rgba(24,24,27,0.82);
+                --glass-border: rgba(46,46,51,0.55);
+                --gradient-accent: linear-gradient(135deg, #818cf8 0%, #a78bfa 100%);
+            }
+        }
+
+        body.dark-mode {
+            --bg-primary: #111113;
+            --bg-secondary: #18181b;
+            --bg-tertiary: #141416;
+            --bg-hover: #222225;
+            --text-primary: #eaeaec;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --border-color: #2e2e33;
+            --accent-color: #818cf8;
+            --accent-hover: #6366f1;
+            --accent-light: rgba(129,140,248,0.12);
+            --success-color: #34d399;
+            --warning-color: #fbbf24;
+            --error-color: #f87171;
+            --code-bg: #0d0d0f;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.25);
+            --shadow-md: 0 4px 16px rgba(0,0,0,0.35);
+            --shadow-lg: 0 12px 32px rgba(0,0,0,0.50);
+            --glass-bg: rgba(24,24,27,0.82);
+            --glass-border: rgba(46,46,51,0.55);
+            --gradient-accent: linear-gradient(135deg, #818cf8 0%, #a78bfa 100%);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-layout {
+            display: flex;
+            flex-direction: column;
+            height: 100vh;
+        }
+
+        .app-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 0 20px;
+            height: 56px;
+            background: var(--bg-secondary);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+            backdrop-filter: var(--glass-blur);
+            background: var(--glass-bg);
+        }
+
+        .header-left {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .header-logo {
+            width: 32px;
+            height: 32px;
+            background: var(--gradient-accent);
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #fff;
+            font-size: 16px;
+            font-weight: 700;
+        }
+
+        .header-title {
+            font-size: 16px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+
+        .header-subtitle {
+            font-size: 12px;
+            color: var(--text-muted);
+            margin-left: 8px;
+        }
+
+        .header-right {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .header-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            padding: 6px 14px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .header-btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .header-btn.primary {
+            background: var(--gradient-accent);
+            color: #fff;
+            border-color: transparent;
+        }
+
+        .header-btn.primary:hover {
+            opacity: 0.9;
+        }
+
+        .header-btn.danger {
+            background: var(--error-color);
+            color: #fff;
+            border-color: transparent;
+        }
+
+        .header-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .app-body {
+            display: flex;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .panel {
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .panel-left {
+            flex: 1;
+            min-width: 280px;
+        }
+
+        .panel-right {
+            flex: 1;
+            min-width: 280px;
+        }
+
+        .panel-divider {
+            width: 5px;
+            cursor: col-resize;
+            background: var(--border-color);
+            position: relative;
+            flex-shrink: 0;
+            transition: background 0.2s;
+        }
+
+        .panel-divider:hover,
+        .panel-divider.active {
+            background: var(--accent-color);
+        }
+
+        .panel-divider::after {
+            content: '';
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 3px;
+            height: 30px;
+            border-radius: 2px;
+            background: var(--text-muted);
+            opacity: 0.3;
+        }
+
+        .panel-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 16px;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+        }
+
+        .panel-tab-group {
+            display: flex;
+            gap: 2px;
+            background: var(--bg-hover);
+            border-radius: 6px;
+            padding: 2px;
+        }
+
+        .panel-tab {
+            padding: 4px 12px;
+            border-radius: 4px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-muted);
+            cursor: pointer;
+            transition: all 0.2s;
+            border: none;
+            background: transparent;
+        }
+
+        .panel-tab:hover {
+            color: var(--text-secondary);
+        }
+
+        .panel-tab.active {
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            box-shadow: var(--shadow-sm);
+        }
+
+        .panel-content {
+            flex: 1;
+            overflow: auto;
+            padding: 20px;
+        }
+
+        .panel-content.raw-view {
+            font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+            font-size: 13px;
+            line-height: 1.7;
+            white-space: pre-wrap;
+            word-break: break-word;
+            color: var(--text-secondary);
+        }
+
+        .panel-content.rendered-view {
+            font-size: 16px;
+            line-height: 1.8;
+            color: var(--text-primary);
+        }
+
+        .panel-content.rendered-view h1 { font-size: 1.8em; margin: 0.8em 0 0.4em; padding-bottom: 0.3em; border-bottom: 1px solid var(--border-color); }
+        .panel-content.rendered-view h2 { font-size: 1.5em; margin: 0.8em 0 0.4em; padding-bottom: 0.25em; border-bottom: 1px solid var(--border-color); }
+        .panel-content.rendered-view h3 { font-size: 1.25em; margin: 0.7em 0 0.3em; }
+        .panel-content.rendered-view h4 { font-size: 1.1em; margin: 0.6em 0 0.3em; }
+        .panel-content.rendered-view p { margin: 0.6em 0; }
+        .panel-content.rendered-view ul, .panel-content.rendered-view ol { padding-left: 1.5em; margin: 0.5em 0; }
+        .panel-content.rendered-view li { margin: 0.25em 0; }
+        .panel-content.rendered-view blockquote { border-left: 4px solid var(--accent-color); padding: 0.5em 1em; margin: 0.8em 0; background: var(--accent-light); border-radius: 0 8px 8px 0; }
+        .panel-content.rendered-view code { background: var(--bg-hover); padding: 2px 6px; border-radius: 4px; font-size: 0.9em; font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace; }
+        .panel-content.rendered-view pre { background: var(--code-bg); color: #d4d4d8; padding: 16px; border-radius: 8px; overflow-x: auto; margin: 0.8em 0; }
+        .panel-content.rendered-view pre code { background: transparent; padding: 0; color: inherit; }
+        .panel-content.rendered-view table { border-collapse: collapse; width: 100%; margin: 0.8em 0; }
+        .panel-content.rendered-view th, .panel-content.rendered-view td { border: 1px solid var(--border-color); padding: 8px 12px; text-align: left; }
+        .panel-content.rendered-view th { background: var(--bg-tertiary); font-weight: 600; }
+        .panel-content.rendered-view a { color: var(--accent-color); text-decoration: none; }
+        .panel-content.rendered-view a:hover { text-decoration: underline; }
+        .panel-content.rendered-view img { max-width: 100%; border-radius: 8px; }
+        .panel-content.rendered-view hr { border: none; border-top: 1px solid var(--border-color); margin: 1.5em 0; }
+        .panel-content.rendered-view strong { font-weight: 600; }
+        .panel-content.rendered-view em { font-style: italic; }
+
+        .panel-content.rendered-view .katex-display { margin: 0.8em 0; overflow-x: auto; overflow-y: hidden; }
+        .panel-content.rendered-view .katex { font-size: 1.1em; }
+
+        .virtual-scroll-container {
+            position: relative;
+            overflow-y: auto;
+            height: 100%;
+        }
+
+        .virtual-scroll-spacer {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            pointer-events: none;
+        }
+
+        .virtual-scroll-content {
+            position: relative;
+        }
+
+        .render-threshold-indicator {
+            text-align: center;
+            padding: 12px;
+            color: var(--text-muted);
+            font-size: 12px;
+            border-top: 1px dashed var(--border-color);
+        }
+
+        .panel-content.diff-view {
+            font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+            font-size: 13px;
+            line-height: 1.6;
+            white-space: pre-wrap;
+            word-break: break-word;
+        }
+
+        .diff-add {
+            background: rgba(16,185,129,0.15);
+            color: var(--success-color);
+        }
+
+        .diff-remove {
+            background: rgba(239,68,68,0.15);
+            color: var(--error-color);
+            text-decoration: line-through;
+        }
+
+        .diff-context {
+            color: var(--text-muted);
+        }
+
+        .empty-state {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 100%;
+            color: var(--text-muted);
+            gap: 12px;
+        }
+
+        .empty-state svg {
+            opacity: 0.3;
+        }
+
+        .empty-state p {
+            font-size: 14px;
+        }
+
+        .step-pipeline {
+            display: flex;
+            align-items: center;
+            gap: 0;
+            padding: 12px 20px;
+            background: var(--bg-tertiary);
+            border-bottom: 1px solid var(--border-color);
+            flex-shrink: 0;
+            overflow-x: auto;
+        }
+
+        .step-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 14px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-muted);
+            white-space: nowrap;
+            transition: all 0.3s;
+            background: transparent;
+        }
+
+        .step-item.active {
+            background: var(--accent-light);
+            color: var(--accent-color);
+        }
+
+        .step-item.completed {
+            color: var(--success-color);
+        }
+
+        .step-item.error {
+            color: var(--error-color);
+        }
+
+        .step-dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--text-muted);
+            flex-shrink: 0;
+            transition: all 0.3s;
+        }
+
+        .step-item.active .step-dot {
+            background: var(--accent-color);
+            box-shadow: 0 0 0 3px var(--accent-light);
+            animation: pulse 1.5s infinite;
+        }
+
+        .step-item.completed .step-dot {
+            background: var(--success-color);
+        }
+
+        .step-item.error .step-dot {
+            background: var(--error-color);
+        }
+
+        .step-connector {
+            width: 24px;
+            height: 2px;
+            background: var(--border-color);
+            flex-shrink: 0;
+            transition: background 0.3s;
+        }
+
+        .step-connector.completed {
+            background: var(--success-color);
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 0 3px var(--accent-light); }
+            50% { box-shadow: 0 0 0 6px var(--accent-light); }
+        }
+
+        .stats-bar {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+            padding: 8px 16px;
+            background: var(--bg-secondary);
+            border-top: 1px solid var(--border-color);
+            font-size: 12px;
+            color: var(--text-muted);
+            flex-shrink: 0;
+        }
+
+        .stat-item {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+        }
+
+        .stat-value {
+            color: var(--text-secondary);
+            font-weight: 500;
+        }
+
+        .settings-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(0,0,0,0.4);
+            backdrop-filter: blur(4px);
+            z-index: 100;
+            display: none;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .settings-overlay.visible {
+            display: flex;
+        }
+
+        .settings-modal {
+            width: 480px;
+            max-height: 80vh;
+            background: var(--bg-secondary);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-lg);
+            overflow-y: auto;
+        }
+
+        .settings-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .settings-header h2 {
+            font-size: 16px;
+            font-weight: 600;
+        }
+
+        .settings-close {
+            width: 28px;
+            height: 28px;
+            border-radius: 6px;
+            border: none;
+            background: var(--bg-hover);
+            color: var(--text-secondary);
+            cursor: pointer;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .settings-close:hover {
+            background: var(--border-color);
+        }
+
+        .settings-body {
+            padding: 24px;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        .form-label {
+            display: block;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--text-secondary);
+            margin-bottom: 6px;
+        }
+
+        .form-hint {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 4px;
+        }
+
+        .form-input {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 14px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            transition: border-color 0.2s;
+        }
+
+        .form-input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px var(--accent-light);
+        }
+
+        .form-input::placeholder {
+            color: var(--text-muted);
+        }
+
+        .form-select {
+            width: 100%;
+            padding: 10px 12px;
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            font-size: 14px;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            cursor: pointer;
+        }
+
+        .form-select:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+
+        .form-row {
+            display: flex;
+            gap: 12px;
+        }
+
+        .form-row .form-group {
+            flex: 1;
+        }
+
+        .form-actions {
+            display: flex;
+            justify-content: flex-end;
+            gap: 8px;
+            margin-top: 24px;
+            padding-top: 20px;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .btn {
+            padding: 8px 20px;
+            border-radius: 8px;
+            font-size: 13px;
+            font-weight: 500;
+            cursor: pointer;
+            border: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            transition: all 0.2s;
+        }
+
+        .btn:hover {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+        }
+
+        .btn-primary {
+            background: var(--gradient-accent);
+            color: #fff;
+            border-color: transparent;
+        }
+
+        .btn-primary:hover {
+            opacity: 0.9;
+        }
+
+        .btn-success {
+            background: var(--gradient-success);
+            color: #fff;
+            border-color: transparent;
+        }
+
+        .btn-success:hover {
+            opacity: 0.9;
+        }
+
+        .status-badge {
+            display: inline-flex;
+            align-items: center;
+            gap: 4px;
+            padding: 2px 8px;
+            border-radius: 10px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .status-badge.connected {
+            background: rgba(16,185,129,0.1);
+            color: var(--success-color);
+        }
+
+        .status-badge.disconnected {
+            background: rgba(239,68,68,0.1);
+            color: var(--error-color);
+        }
+
+        .status-badge.idle {
+            background: var(--bg-hover);
+            color: var(--text-muted);
+        }
+
+        .progress-ring {
+            width: 20px;
+            height: 20px;
+            animation: spin 1s linear infinite;
+        }
+
+        @keyframes spin {
+            from { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
+        }
+
+        .toast-container {
+            position: fixed;
+            top: 70px;
+            right: 20px;
+            z-index: 200;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .toast {
+            padding: 12px 20px;
+            border-radius: 10px;
+            font-size: 13px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--shadow-md);
+            animation: slideIn 0.3s ease;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            max-width: 360px;
+        }
+
+        .toast.success { border-left: 3px solid var(--success-color); }
+        .toast.error { border-left: 3px solid var(--error-color); }
+        .toast.info { border-left: 3px solid var(--accent-color); }
+
+        @keyframes slideIn {
+            from { transform: translateX(100%); opacity: 0; }
+            to { transform: translateX(0); opacity: 1; }
+        }
+
+        .history-panel {
+            position: fixed;
+            right: 0;
+            top: 56px;
+            bottom: 0;
+            width: 320px;
+            background: var(--bg-secondary);
+            border-left: 1px solid var(--border-color);
+            z-index: 50;
+            transform: translateX(100%);
+            transition: transform 0.3s ease;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .history-panel.visible {
+            transform: translateX(0);
+        }
+
+        .history-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 16px;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .history-header h3 {
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .history-list {
+            flex: 1;
+            overflow-y: auto;
+            padding: 8px;
+        }
+
+        .history-item {
+            padding: 12px;
+            border-radius: 8px;
+            cursor: pointer;
+            transition: background 0.2s;
+            margin-bottom: 4px;
+        }
+
+        .history-item:hover {
+            background: var(--bg-hover);
+        }
+
+        .history-item-time {
+            font-size: 11px;
+            color: var(--text-muted);
+        }
+
+        .history-item-preview {
+            font-size: 12px;
+            color: var(--text-secondary);
+            margin-top: 4px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .history-item-status {
+            display: inline-block;
+            width: 6px;
+            height: 6px;
+            border-radius: 50%;
+            margin-right: 4px;
+        }
+
+        .history-item-status.success { background: var(--success-color); }
+        .history-item-status.error { background: var(--error-color); }
+
+        .streaming-cursor {
+            display: inline-block;
+            width: 2px;
+            height: 1.1em;
+            background: var(--accent-color);
+            margin-left: 1px;
+            animation: blink 0.8s infinite;
+            vertical-align: text-bottom;
+        }
+
+        @keyframes blink {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0; }
+        }
+
+        .char-counter {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-variant-numeric: tabular-nums;
+        }
+
+        .toolbar-separator {
+            width: 1px;
+            height: 20px;
+            background: var(--border-color);
+            margin: 0 4px;
+        }
+
+        .back-link {
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            font-size: 13px;
+            color: var(--text-muted);
+            cursor: pointer;
+            text-decoration: none;
+            transition: color 0.2s;
+        }
+
+        .back-link:hover {
+            color: var(--text-primary);
+        }
+
+        .content-type-badge {
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            font-weight: 500;
+        }
+
+        .content-type-badge.markdown {
+            background: rgba(99,102,241,0.1);
+            color: var(--accent-color);
+        }
+
+        .content-type-badge.plaintext {
+            background: rgba(245,158,11,0.1);
+            color: var(--warning-color);
+        }
+
+        .integrity-bar {
+            height: 4px;
+            border-radius: 2px;
+            background: var(--bg-hover);
+            overflow: hidden;
+            margin-top: 4px;
+        }
+
+        .integrity-fill {
+            height: 100%;
+            border-radius: 2px;
+            transition: width 0.5s, background 0.5s;
+        }
+
+        .integrity-fill.high { background: var(--success-color); }
+        .integrity-fill.medium { background: var(--warning-color); }
+        .integrity-fill.low { background: var(--error-color); }
+
+        .log-panel {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            height: 0;
+            background: var(--code-bg);
+            color: #a1a1aa;
+            font-family: 'SF Mono', 'Cascadia Code', 'Fira Code', 'Consolas', monospace;
+            font-size: 12px;
+            z-index: 80;
+            transition: height 0.3s ease;
+            overflow: hidden;
+        }
+
+        .log-panel.visible {
+            height: 200px;
+        }
+
+        .log-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 16px;
+            background: rgba(255,255,255,0.05);
+            border-bottom: 1px solid rgba(255,255,255,0.1);
+        }
+
+        .log-header span {
+            color: #eaeaec;
+            font-weight: 500;
+        }
+
+        .log-body {
+            padding: 12px 16px;
+            overflow-y: auto;
+            height: calc(100% - 40px);
+        }
+
+        .log-line {
+            padding: 2px 0;
+            line-height: 1.5;
+        }
+
+        .log-line .time { color: #71717a; }
+        .log-line .info { color: #818cf8; }
+        .log-line .success { color: #34d399; }
+        .log-line .error { color: #f87171; }
+        .log-line .warn { color: #fbbf24; }
+
+        .log-toggle {
+            position: fixed;
+            bottom: 8px;
+            right: 8px;
+            z-index: 90;
+            padding: 4px 10px;
+            border-radius: 6px;
+            background: var(--code-bg);
+            color: #a1a1aa;
+            border: 1px solid rgba(255,255,255,0.1);
+            font-size: 11px;
+            cursor: pointer;
+        }
+
+        .log-toggle:hover {
+            color: #eaeaec;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-layout">
+        <header class="app-header">
+            <div class="header-left">
+                <div class="header-logo">AI</div>
+                <span class="header-title">AI 排版工作台</span>
+                <span class="header-subtitle" id="docTitle"></span>
+                <span class="content-type-badge" id="contentTypeBadge" style="display:none;"></span>
+            </div>
+            <div class="header-right">
+                <span class="status-badge idle" id="connectionStatus">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/></svg>
+                    未连接
+                </span>
+                <div class="toolbar-separator"></div>
+                <button class="header-btn" id="btnSettings" title="设置">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    设置
+                </button>
+                <button class="header-btn" id="btnHistory" title="历史记录">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+                    历史
+                </button>
+                <button class="header-btn" id="btnDark" title="切换主题">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                </button>
+                <div class="toolbar-separator"></div>
+                <button class="header-btn primary" id="btnStart">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg>
+                    开始排版
+                </button>
+            </div>
+        </header>
+
+        <div class="step-pipeline" id="stepPipeline">
+            <div class="step-item" data-step="init">
+                <span class="step-dot"></span>
+                <span>初始化</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="step-item" data-step="connect">
+                <span class="step-dot"></span>
+                <span>连接API</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="step-item" data-step="stream">
+                <span class="step-dot"></span>
+                <span>流式接收</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="step-item" data-step="continue">
+                <span class="step-dot"></span>
+                <span>续写补全</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="step-item" data-step="verify">
+                <span class="step-dot"></span>
+                <span>完整性校验</span>
+            </div>
+            <div class="step-connector"></div>
+            <div class="step-item" data-step="done">
+                <span class="step-dot"></span>
+                <span>完成</span>
+            </div>
+        </div>
+
+        <div class="app-body" id="appBody">
+            <div class="panel panel-left" id="panelLeft">
+                <div class="panel-header">
+                    <div class="panel-tab-group">
+                        <button class="panel-tab active" data-view="raw" data-panel="left">原文</button>
+                    </div>
+                    <span class="char-counter" id="origCharCount">0 字符</span>
+                </div>
+                <div class="panel-content raw-view" id="leftContent">
+                    <div class="empty-state">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+                        <p>等待加载文档内容...</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="panel-divider" id="panelDivider"></div>
+
+            <div class="panel panel-right" id="panelRight">
+                <div class="panel-header">
+                    <div class="panel-tab-group">
+                        <button class="panel-tab active" data-view="rendered" data-panel="right">渲染预览</button>
+                        <button class="panel-tab" data-view="raw" data-panel="right">源码</button>
+                        <button class="panel-tab" data-view="diff" data-panel="right">对比</button>
+                    </div>
+                    <span class="char-counter" id="fmtCharCount">0 字符</span>
+                </div>
+                <div class="panel-content rendered-view" id="rightContent">
+                    <div class="empty-state">
+                        <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/><circle cx="7.5" cy="14.5" r="1.5"/><circle cx="16.5" cy="14.5" r="1.5"/></svg>
+                        <p>点击"开始排版"查看结果</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="stats-bar" id="statsBar">
+            <div class="stat-item">
+                <span>原文:</span>
+                <span class="stat-value" id="statOrigLen">0</span>
+                <span>字</span>
+            </div>
+            <div class="stat-item">
+                <span>排版:</span>
+                <span class="stat-value" id="statFmtLen">0</span>
+                <span>字</span>
+            </div>
+            <div class="stat-item">
+                <span>完整度:</span>
+                <span class="stat-value" id="statIntegrity">-</span>
+            </div>
+            <div class="integrity-bar" style="width:80px;">
+                <div class="integrity-fill" id="integrityFill" style="width:0%"></div>
+            </div>
+            <div class="stat-item">
+                <span>耗时:</span>
+                <span class="stat-value" id="statTime">-</span>
+            </div>
+            <div class="stat-item">
+                <span>Token:</span>
+                <span class="stat-value" id="statTokens">-</span>
+            </div>
+            <div style="flex:1"></div>
+            <button class="header-btn" id="btnSave" style="display:none;padding:4px 12px;font-size:12px;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg>
+                保存并跳转
+            </button>
+            <button class="header-btn" id="btnCopy" style="padding:4px 12px;font-size:12px;">
+                <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
+                复制结果
+            </button>
+        </div>
+    </div>
+
+    <div class="settings-overlay" id="settingsOverlay">
+        <div class="settings-modal">
+            <div class="settings-header">
+                <h2>API 配置</h2>
+                <button class="settings-close" id="settingsClose">×</button>
+            </div>
+            <div class="settings-body">
+                <div class="form-group">
+                    <label class="form-label">API 基础地址</label>
+                    <input type="text" class="form-input" id="cfgApiUrl" placeholder="http://localhost:1234/v1">
+                    <div class="form-hint">兼容 OpenAI 格式的 API 地址。支持带或不带 /v1 后缀，如 http://localhost:1234/v1 或 http://localhost:1234</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">API 密钥</label>
+                    <input type="password" class="form-input" id="cfgApiToken" placeholder="sk-xxxxxxxxxxxxxxxx">
+                    <div class="form-hint">密钥仅存储在浏览器本地，不会上传到任何服务器</div>
+                </div>
+                <div class="form-group">
+                    <label class="form-label">模型名称</label>
+                    <input type="text" class="form-input" id="cfgModel" placeholder="default">
+                    <div class="form-hint">留空使用 API 默认模型，或指定如 deepseek-chat、Qwen/Qwen2.5-7B-Instruct 等</div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">模型上下文长度</label>
+                        <input type="number" class="form-input" id="cfgContextLen" value="4096" min="512" max="2000000" step="1024">
+                        <div class="form-hint">模型的最大上下文窗口（n_ctx），输入+输出总token数不能超过此值。LM Studio 默认4096，DeepSeek 64K，GPT-4 128K</div>
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">Max Tokens (输出)</label>
+                        <input type="number" class="form-input" id="cfgMaxTokens" value="2048" min="256" max="128000" step="256">
+                        <div class="form-hint">单次输出的最大token数，需小于上下文长度</div>
+                    </div>
+                </div>
+                <div class="form-row">
+                    <div class="form-group">
+                        <label class="form-label">Temperature</label>
+                        <input type="number" class="form-input" id="cfgTemp" value="0.7" min="0" max="2" step="0.1">
+                    </div>
+                    <div class="form-group">
+                        <label class="form-label">排版风格</label>
+                        <select class="form-select" id="cfgStyle">
+                            <option value="standard">标准排版</option>
+                            <option value="minimal">极简排版</option>
+                            <option value="academic">学术排版</option>
+                            <option value="novel">小说排版</option>
+                        </select>
+                    </div>
+                </div>
+                <div class="form-actions">
+                    <button class="btn" id="btnResetConfig">重置</button>
+                    <button class="btn-primary btn" id="btnSaveConfig">保存配置</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="history-panel" id="historyPanel">
+        <div class="history-header">
+            <h3>排版历史</h3>
+            <button class="settings-close" id="historyClose">×</button>
+        </div>
+        <div class="history-list" id="historyList"></div>
+    </div>
+
+    <div class="toast-container" id="toastContainer"></div>
+
+    <button class="log-toggle" id="logToggle">日志</button>
+    <div class="log-panel" id="logPanel">
+        <div class="log-header">
+            <span>运行日志</span>
+            <button class="settings-close" id="logClose" style="width:24px;height:24px;">×</button>
+        </div>
+        <div class="log-body" id="logBody"></div>
+    </div>
+
+<script>
+const STORAGE_KEYS = {
+    AI_API_URL: 'aiViewerApiUrl',
+    AI_API_TOKEN: 'aiViewerApiToken',
+    AI_MODEL: 'aiFormatterModel',
+    AI_CONTEXT_LEN: 'aiFormatterContextLen',
+    AI_TEMP: 'aiFormatterTemp',
+    AI_MAX_TOKENS: 'aiFormatterMaxTokens',
+    AI_STYLE: 'aiFormatterStyle',
+    AI_HISTORY: 'aiFormatterHistory',
+    DARK_MODE: 'mdViewerDarkMode'
+};
+
+const Storage = {
+    set(key, value) { try { localStorage.setItem(key, value); } catch(e) {} },
+    get(key, def = null) { try { return localStorage.getItem(key) ?? def; } catch(e) { return def; } },
+    remove(key) { try { localStorage.removeItem(key); } catch(e) {} }
+};
+
+let originalContent = '';
+let formattedContent = '';
+let isProcessing = false;
+let abortController = null;
+let startTime = 0;
+let currentRightView = 'rendered';
+let renderRAF = null;
+let lastRenderedText = '';
+let latexPlaceholders = [];
+let latexCounter = 0;
+
+const STEPS = ['init', 'connect', 'stream', 'continue', 'verify', 'done'];
+
+const LATEX_PATTERNS = [
+    { regex: /\$\$([\s\S]*?)\$\$/g, display: true, delim: '$$' },
+    { regex: /\\\[([\s\S]*?)\\\]/g, display: true, delim: '\\[' },
+    { regex: /\$([^\$\n]+?)\$/g, display: false, delim: '$' },
+    { regex: /\\\(([\s\S]*?)\\\)/g, display: false, delim: '\\(' },
+];
+
+function protectLatex(text) {
+    latexPlaceholders = [];
+    latexCounter = 0;
+    let result = text;
+
+    const orderedPatterns = [
+        { regex: /\$\$([\s\S]*?)\$\$/g, display: true, open: '$$', close: '$$' },
+        { regex: /\\\[([\s\S]*?)\\\]/g, display: true, open: '\\[', close: '\\]' },
+        { regex: /\\\(([\s\S]*?)\\\)/g, display: false, open: '\\(', close: '\\)' },
+        { regex: /\$([^\$\n]+?)\$/g, display: false, open: '$', close: '$' },
+    ];
+
+    for (const pat of orderedPatterns) {
+        result = result.replace(pat.regex, (match, inner) => {
+            const placeholder = '%%LATEX_' + latexCounter + '%%';
+            latexPlaceholders.push({
+                placeholder: placeholder,
+                original: match,
+                inner: inner,
+                display: pat.display,
+                open: pat.open,
+                close: pat.close
+            });
+            latexCounter++;
+            return placeholder;
+        });
+    }
+
+    return result;
+}
+
+function restoreLatex(text) {
+    let result = text;
+    for (const item of latexPlaceholders) {
+        if (result.includes(item.placeholder)) {
+            result = result.replace(item.placeholder, item.original);
+        }
+    }
+    return result;
+}
+
+function fixUnclosedLatex(text) {
+    let result = text;
+
+    result = result.replace(/\$\$([^$]*?)(?=\n[^$|\n]|\n$|$)/g, (match, inner) => {
+        if (inner.includes('$$')) return match;
+        return '$$' + inner + '$$';
+    });
+
+    const dollarOpens = (result.match(/(?<!\$)\$(?!\$)/g) || []).length;
+    if (dollarOpens % 2 !== 0) {
+        const lastIdx = result.lastIndexOf('$');
+        if (lastIdx >= 0 && !result.substring(lastIdx).includes('\n')) {
+            result = result + '$';
+        }
+    }
+
+    const bracketOpens = (result.match(/\\\[/g) || []).length;
+    const bracketCloses = (result.match(/\\\]/g) || []).length;
+    if (bracketOpens > bracketCloses) {
+        for (let i = 0; i < bracketOpens - bracketCloses; i++) {
+            result += '\n\\]';
+        }
+    }
+
+    const parenOpens = (result.match(/\\\(/g) || []).length;
+    const parenCloses = (result.match(/\\\)/g) || []).length;
+    if (parenOpens > parenCloses) {
+        for (let i = 0; i < parenOpens - parenCloses; i++) {
+            result += '\\)';
+        }
+    }
+
+    return result;
+}
+
+function setStepState(stepName, state) {
+    const idx = STEPS.indexOf(stepName);
+    if (idx < 0) return;
+    const items = document.querySelectorAll('.step-item');
+    const connectors = document.querySelectorAll('.step-connector');
+    items.forEach((el, i) => {
+        el.classList.remove('active', 'completed', 'error');
+        const s = STEPS[i];
+        if (i < idx) el.classList.add('completed');
+        else if (i === idx) el.classList.add(state);
+    });
+    connectors.forEach((el, i) => {
+        el.classList.remove('completed');
+        if (i < idx) el.classList.add('completed');
+    });
+}
+
+function resetSteps() {
+    document.querySelectorAll('.step-item').forEach(el => el.classList.remove('active', 'completed', 'error'));
+    document.querySelectorAll('.step-connector').forEach(el => el.classList.remove('completed'));
+}
+
+function updateStats() {
+    const origLen = originalContent.replace(/\s+/g, '').length;
+    const fmtLen = formattedContent.replace(/\s+/g, '').length;
+    document.getElementById('statOrigLen').textContent = origLen;
+    document.getElementById('statFmtLen').textContent = fmtLen;
+    document.getElementById('origCharCount').textContent = originalContent.length + ' 字符';
+    document.getElementById('fmtCharCount').textContent = formattedContent.length + ' 字符';
+
+    if (fmtLen > 0 && origLen > 0) {
+        const ratio = Math.min(fmtLen / origLen, 1.5);
+        const pct = Math.round(ratio * 100);
+        document.getElementById('statIntegrity').textContent = pct + '%';
+        const fill = document.getElementById('integrityFill');
+        fill.style.width = Math.min(pct, 100) + '%';
+        fill.className = 'integrity-fill ' + (pct >= 95 ? 'high' : pct >= 80 ? 'medium' : 'low');
+    }
+
+    if (startTime > 0) {
+        const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
+        document.getElementById('statTime').textContent = elapsed + 's';
+    }
+}
+
+function renderMarkdown(text) {
+    if (typeof marked !== 'undefined') {
+        marked.setOptions({
+            highlight: function(code, lang) {
+                if (typeof hljs !== 'undefined' && lang && hljs.getLanguage(lang)) {
+                    try { return hljs.highlight(code, { language: lang }).value; } catch(e) {}
+                }
+                return code;
+            },
+            breaks: true,
+            gfm: true
+        });
+        return marked.parse(text);
+    }
+    return text.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/\n/g,'<br>');
+}
+
+function scheduleRender() {
+    if (renderRAF) cancelAnimationFrame(renderRAF);
+    renderRAF = requestAnimationFrame(() => {
+        doRender();
+        renderRAF = null;
+    });
+}
+
+const LARGE_DOC_THRESHOLD = 30000;
+const RENDER_CHUNK_SIZE = 8000;
+
+function doRender() {
+    const container = document.getElementById('rightContent');
+    if (currentRightView === 'rendered') {
+        container.className = 'panel-content rendered-view';
+        if (formattedContent) {
+            const textToRender = fixUnclosedLatex(formattedContent);
+            const isLarge = textToRender.length > LARGE_DOC_THRESHOLD;
+
+            if (isLarge && !isProcessing) {
+                renderLargeDoc(container, textToRender);
+            } else if (isLarge && isProcessing) {
+                const previewText = textToRender.slice(0, RENDER_CHUNK_SIZE);
+                container.innerHTML = renderMarkdown(previewText);
+                const indicator = document.createElement('div');
+                indicator.className = 'render-threshold-indicator';
+                indicator.textContent = '排版进行中，仅渲染前 ' + Math.round(RENDER_CHUNK_SIZE / 1000) + 'K 字符...';
+                container.appendChild(indicator);
+                const cursor = document.createElement('span');
+                cursor.className = 'streaming-cursor';
+                container.appendChild(cursor);
+                renderKaTeX(container);
+            } else {
+                const textKey = textToRender.length + ':' + textToRender.slice(-100);
+                if (textKey !== lastRenderedText || !isProcessing) {
+                    lastRenderedText = textKey;
+                    container.innerHTML = renderMarkdown(textToRender);
+                    if (isProcessing) {
+                        const cursor = document.createElement('span');
+                        cursor.className = 'streaming-cursor';
+                        container.appendChild(cursor);
+                    }
+                    renderKaTeX(container);
+                }
+            }
+        } else {
+            container.innerHTML = '<div class="empty-state"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M12 2a2 2 0 0 1 2 2c0 .74-.4 1.39-1 1.73V7h1a7 7 0 0 1 7 7h1a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1h-1v1a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1H2a1 1 0 0 1-1-1v-3a1 1 0 0 1 1-1h1a7 7 0 0 1 7-7h1V5.73c-.6-.34-1-.99-1-1.73a2 2 0 0 1 2-2z"/><circle cx="7.5" cy="14.5" r="1.5"/><circle cx="16.5" cy="14.5" r="1.5"/></svg><p>点击"开始排版"查看结果</p></div>';
+        }
+    } else if (currentRightView === 'raw') {
+        container.className = 'panel-content raw-view';
+        if (formattedContent) {
+            container.textContent = formattedContent;
+        } else {
+            container.innerHTML = '<div class="empty-state"><p>暂无排版结果</p></div>';
+        }
+    } else if (currentRightView === 'diff') {
+        container.className = 'panel-content diff-view';
+        if (formattedContent) {
+            container.innerHTML = generateDiff(originalContent, formattedContent);
+        } else {
+            container.innerHTML = '<div class="empty-state"><p>排版完成后可查看对比</p></div>';
+        }
+    }
+}
+
+let lazyRenderState = {
+    chunks: [],
+    renderedCount: 0,
+    observer: null,
+    container: null
+};
+
+function renderLargeDoc(container, text) {
+    if (lazyRenderState.observer) {
+        lazyRenderState.observer.disconnect();
+        lazyRenderState.observer = null;
+    }
+
+    const paragraphs = splitIntoRenderChunks(text);
+    lazyRenderState.chunks = paragraphs;
+    lazyRenderState.renderedCount = 0;
+    lazyRenderState.container = container;
+
+    container.innerHTML = '';
+    const wrapper = document.createElement('div');
+    wrapper.className = 'virtual-scroll-container';
+    wrapper.id = 'lazyRenderWrapper';
+
+    for (let i = 0; i < paragraphs.length; i++) {
+        const chunkDiv = document.createElement('div');
+        chunkDiv.className = 'lazy-chunk';
+        chunkDiv.dataset.index = i;
+        chunkDiv.style.minHeight = '60px';
+        chunkDiv.innerHTML = '<div style="color:var(--text-muted);font-size:12px;padding:8px;">加载中...</div>';
+        wrapper.appendChild(chunkDiv);
+    }
+
+    container.appendChild(wrapper);
+
+    const observer = new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+            if (entry.isIntersecting) {
+                const idx = parseInt(entry.target.dataset.index);
+                renderChunk(entry.target, idx);
+            }
+        }
+    }, {
+        root: wrapper,
+        rootMargin: '800px 0px',
+        threshold: 0
+    });
+
+    lazyRenderState.observer = observer;
+
+    const chunks = wrapper.querySelectorAll('.lazy-chunk');
+    chunks.forEach(chunk => observer.observe(chunk));
+}
+
+function splitIntoRenderChunks(text) {
+    const chunks = [];
+    let current = '';
+
+    const lines = text.split('\n');
+    for (const line of lines) {
+        if (current.length + line.length > RENDER_CHUNK_SIZE && current) {
+            chunks.push(current);
+            current = line;
+        } else {
+            current += (current ? '\n' : '') + line;
+        }
+    }
+    if (current) chunks.push(current);
+    return chunks;
+}
+
+function renderChunk(element, index) {
+    if (element.dataset.rendered === 'true') return;
+    element.dataset.rendered = 'true';
+
+    const chunk = lazyRenderState.chunks[index];
+    if (!chunk) return;
+
+    element.innerHTML = renderMarkdown(chunk);
+    renderKaTeX(element);
+    lazyRenderState.renderedCount++;
+}
+
+function updateRightPanel() {
+    scheduleRender();
+}
+
+function renderKaTeX(el) {
+    if (typeof renderMathInElement === 'function') {
+        try {
+            renderMathInElement(el, {
+                delimiters: [
+                    {left: '$$', right: '$$', display: true},
+                    {left: '$', right: '$', display: false},
+                    {left: '\\(', right: '\\)', display: false},
+                    {left: '\\[', right: '\\]', display: true}
+                ]
+            });
+        } catch(e) {}
+    }
+}
+
+function generateDiff(orig, fmt) {
+    const origLines = orig.split('\n');
+    const fmtLines = fmt.split('\n');
+    const maxLen = Math.max(origLines.length, fmtLines.length);
+    let html = '';
+
+    const origSet = new Set(origLines.map(l => l.trim()).filter(l => l));
+    const fmtSet = new Set(fmtLines.map(l => l.trim()).filter(l => l));
+
+    for (let i = 0; i < maxLen; i++) {
+        const o = i < origLines.length ? origLines[i] : null;
+        const f = i < fmtLines.length ? fmtLines[i] : null;
+
+        if (o === f) {
+            html += '<div class="diff-context">' + escapeHtml(o || '') + '</div>';
+        } else {
+            if (o !== null) {
+                const oTrim = o.trim();
+                if (oTrim && !fmtSet.has(oTrim)) {
+                    html += '<div class="diff-remove">- ' + escapeHtml(o) + '</div>';
+                } else if (o !== f) {
+                    html += '<div class="diff-context">' + escapeHtml(o) + '</div>';
+                }
+            }
+            if (f !== null) {
+                const fTrim = f.trim();
+                if (fTrim && !origSet.has(fTrim)) {
+                    html += '<div class="diff-add">+ ' + escapeHtml(f) + '</div>';
+                } else if (f !== o) {
+                    html += '<div class="diff-add">+ ' + escapeHtml(f) + '</div>';
+                }
+            }
+        }
+    }
+    return html;
+}
+
+function escapeHtml(text) {
+    const map = {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;'};
+    return String(text).replace(/[&<>'"]/g, m => map[m] || m);
+}
+
+function showToast(message, type = 'info') {
+    const container = document.getElementById('toastContainer');
+    const toast = document.createElement('div');
+    toast.className = 'toast ' + type;
+    const icons = {
+        success: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#10b981" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg>',
+        error: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#ef4444" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>',
+        info: '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6366f1" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>'
+    };
+    toast.innerHTML = (icons[type] || icons.info) + '<span>' + escapeHtml(message) + '</span>';
+    container.appendChild(toast);
+    setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateX(100%)';
+        toast.style.transition = 'all 0.3s';
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
+}
+
+function addLog(message, level = 'info') {
+    const body = document.getElementById('logBody');
+    const now = new Date();
+    const time = now.toTimeString().split(' ')[0] + '.' + String(now.getMilliseconds()).padStart(3, '0');
+    const line = document.createElement('div');
+    line.className = 'log-line';
+    line.innerHTML = '<span class="time">[' + time + ']</span> <span class="' + level + '">' + escapeHtml(message) + '</span>';
+    body.appendChild(line);
+    body.scrollTop = body.scrollHeight;
+}
+
+function detectPlainText(content) {
+    const trimmed = content.trim();
+    if (!trimmed) return false;
+
+    const markdownPatterns = [
+        /^#{1,6}\s+/m,
+        /^\s*[-*+]\s+/m,
+        /^\s*\d+\.\s+/m,
+        /^>\s+/m,
+        /```[\s\S]*?```/,
+        /`[^`]+`/,
+        /\*\*[^*]+\*\*/,
+        /\*[^*]+\*/,
+        /__[^_]+__/,
+        /_[^_]+_/,
+        /\[([^\]]+)\]\(([^)]+)\)/,
+        /!\[([^\]]+)\]\(([^)]+)\)/,
+        /\$\$[\s\S]*?\$\$/,
+        /\$[^\$\n]+?\$/,
+        /\\\[[\s\S]*?\\\]/,
+        /\\\([\s\S]*?\\\)/,
+    ];
+    const hasMarkdown = markdownPatterns.some(pattern => pattern.test(content));
+
+    const hasMultipleNewlines = /\n\s*\n/.test(content);
+    const hasHeadings = /^#{1,6}\s/m.test(content);
+    const hasLists = /^\s*[-*+]\s/m.test(content) || /^\s*\d+\.\s/m.test(content);
+    const hasCodeBlocks = /```/.test(content);
+    const hasStructuredFormat = hasHeadings || hasLists || hasCodeBlocks || hasMultipleNewlines;
+
+    const hasChinesePunctuation = /[，。！？；：、""''（）【】《》]/.test(content);
+    const hasEnglishPunctuation = /[.!?;:]/.test(content);
+    const hasLaTeX = /\$\$|\\\[|\\\(/.test(content);
+
+    const wordCount = trimmed.replace(/\s+/g, '').length;
+
+    if (hasMarkdown || hasStructuredFormat || hasLaTeX) return false;
+
+    if (wordCount > 50 && !hasChinesePunctuation && !hasEnglishPunctuation) return true;
+
+    const lines = content.split('\n');
+    const avgLineLen = trimmed.length / Math.max(lines.length, 1);
+    const hasVeryLongLines = lines.some(l => l.length > 200);
+    const noParagraphBreaks = !hasMultipleNewlines;
+
+    if (noParagraphBreaks && hasVeryLongLines && wordCount > 100) return true;
+
+    return false;
+}
+
+function getStylePrompt(style, isPlainText) {
+    if (isPlainText) {
+        return '你是一个文本排版助手。原文是无格式的纯文本。请进行以下处理：1. 在需要的地方添加标点符号 2. 按语义分段（空行分隔） 3. 保持原文的字符顺序和信息完整性，不要遗漏任何内容 4. 不要重新组织句子结构 5. 人物说话内容要完整保留 6. 注意常见错字修正。只返回排版结果，不要解释。';
+    }
+
+    const prompts = {
+        standard: '你是一个专业的 Markdown 排版助手。请对原文进行标准排版：添加合适的标题层级、段落分隔、列表格式、加粗强调等。只返回排版结果，不要解释。',
+        minimal: '你是一个极简排版助手。请仅修正原文的标点符号和换行，不添加任何额外的格式标记。只返回排版结果，不要解释。',
+        academic: '你是一个学术排版助手。请将原文排版为学术论文格式：添加摘要、章节标题、引用格式、图表标注等。只返回排版结果，不要解释。',
+        novel: '你是一个小说排版助手。请将原文排版为小说格式：章节分隔、对话格式化、场景描述分段等。只返回排版结果，不要解释。'
+    };
+    return prompts[style] || prompts.standard;
+}
+
+class DocumentLockManager {
+    constructor() { this.storageKey = 'aiViewerDocLocks'; this.maxFailures = 50; }
+    async getHash(content) {
+        const data = new TextEncoder().encode(content);
+        const buf = await crypto.subtle.digest('SHA-256', data);
+        return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2,'0')).join('');
+    }
+    getLocks() { try { return JSON.parse(localStorage.getItem(this.storageKey) || '{}'); } catch { return {}; } }
+    saveLocks(locks) { localStorage.setItem(this.storageKey, JSON.stringify(locks)); }
+    async isLocked(content) { const h = await this.getHash(content); const l = this.getLocks(); return l[h] && l[h].failures >= this.maxFailures; }
+    async recordFailure(content) { const h = await this.getHash(content); const l = this.getLocks(); if (!l[h]) l[h] = {failures:0,lockedAt:null}; l[h].failures++; if (l[h].failures >= this.maxFailures) l[h].lockedAt = Date.now(); this.saveLocks(l); }
+    async resetFailures(content) { const h = await this.getHash(content); const l = this.getLocks(); if (l[h]) { l[h].failures = 0; l[h].lockedAt = null; this.saveLocks(l); } }
+}
+
+const docLockManager = new DocumentLockManager();
+
+function saveHistory(result) {
+    const history = JSON.parse(Storage.get(STORAGE_KEYS.AI_HISTORY, '[]'));
+    history.unshift({
+        time: new Date().toLocaleString(),
+        preview: formattedContent.slice(0, 80).replace(/\n/g, ' '),
+        origLen: originalContent.length,
+        fmtLen: formattedContent.length,
+        success: result
+    });
+    if (history.length > 20) history.length = 20;
+    Storage.set(STORAGE_KEYS.AI_HISTORY, JSON.stringify(history));
+    renderHistory();
+}
+
+function renderHistory() {
+    const list = document.getElementById('historyList');
+    const history = JSON.parse(Storage.get(STORAGE_KEYS.AI_HISTORY, '[]'));
+    if (history.length === 0) {
+        list.innerHTML = '<div class="empty-state" style="padding:40px 0;"><p>暂无排版历史</p></div>';
+        return;
+    }
+    list.innerHTML = history.map((h, i) => 
+        '<div class="history-item" data-idx="' + i + '">' +
+        '<div class="history-item-time"><span class="history-item-status ' + (h.success ? 'success' : 'error') + '"></span>' + h.time + '</div>' +
+        '<div class="history-item-preview">' + escapeHtml(h.preview) + '</div>' +
+        '</div>'
+    ).join('');
+}
+
+function buildApiEndpoint(apiUrl) {
+    let base = apiUrl.replace(/\/+$/, '');
+    if (base.endsWith('/v1')) {
+        return base + '/chat/completions';
+    }
+    if (base.includes('/chat/completions')) {
+        return base;
+    }
+    return base + '/v1/chat/completions';
+}
+
+async function checkContentLoss(original, formatted) {
+    const origLen = original.replace(/[#*`\-\[\]\s]/g, '').length;
+    const fmtLen = formatted.replace(/[#*`\-\[\]\s]/g, '').length;
+    if (fmtLen >= origLen * 0.95) return { hasLoss: false };
+
+    const apiUrl = Storage.get(STORAGE_KEYS.AI_API_URL);
+    const apiToken = Storage.get(STORAGE_KEYS.AI_API_TOKEN);
+    if (!apiUrl || !apiToken) return { hasLoss: false, error: '未配置API' };
+
+    const prompt = '你是一个内容完整性检测助手。请仔细对比原文和排版后的内容，判断是否有内容丢失。\n\n【原文】（共' + origLen + '个字符）：\n' + original.slice(0, 2000) + '\n\n【排版后内容】（共' + fmtLen + '个字符）：\n' + formatted.slice(0, 2000) + '\n\n请直接回复"存在丢失"或"不存在丢失"。';
+
+    try {
+        const endpoint = buildApiEndpoint(apiUrl);
+        const response = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiToken },
+            body: JSON.stringify({
+                model: Storage.get(STORAGE_KEYS.AI_MODEL, 'default'),
+                messages: [
+                    { role: 'system', content: '你是内容完整性检测助手，直接回复"存在丢失"或"不存在丢失"。' },
+                    { role: 'user', content: prompt }
+                ],
+                temperature: 0.3,
+                max_tokens: 200
+            })
+        });
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content || '';
+        if (!content) return { hasLoss: true, aiResponse: '校验返回为空' };
+        return { hasLoss: content.includes('存在丢失'), aiResponse: content };
+    } catch(e) {
+        return { hasLoss: false, error: e.message };
+    }
+}
+
+function estimateTokenCount(text) {
+    const chineseChars = (text.match(/[\u4e00-\u9fff\u3400-\u4dbf\uf900-\ufaff]/g) || []).length;
+    const otherChars = text.length - chineseChars;
+    return Math.ceil(chineseChars * 2.0 + otherChars * 0.5);
+}
+
+function splitContentForChunking(content, contextLen, maxOutputTokens) {
+    const systemPromptTokens = 200;
+    const availableForInput = contextLen - maxOutputTokens - systemPromptTokens;
+    const chunkTokenLimit = Math.max(256, Math.floor(availableForInput * 0.7));
+
+    addLog('分块参数: 上下文=' + contextLen + ', 输出上限=' + maxOutputTokens + ', 每块可用=' + chunkTokenLimit + ' tokens', 'info');
+
+    const lines = content.split('\n');
+    const chunks = [];
+    let currentChunk = '';
+
+    for (const line of lines) {
+        const testChunk = currentChunk ? currentChunk + '\n' + line : line;
+        if (estimateTokenCount(testChunk) > chunkTokenLimit && currentChunk) {
+            chunks.push(currentChunk);
+            currentChunk = line;
+        } else {
+            currentChunk = testChunk;
+        }
+    }
+    if (currentChunk) chunks.push(currentChunk);
+
+    for (let i = 0; i < chunks.length; i++) {
+        const t = estimateTokenCount(chunks[i]);
+        if (t > chunkTokenLimit) {
+            const subChunks = splitChunkBySize(chunks[i], chunkTokenLimit);
+            chunks.splice(i, 1, ...subChunks);
+            i += subChunks.length - 1;
+        }
+    }
+
+    return chunks;
+}
+
+function splitChunkBySize(text, tokenLimit) {
+    const chunks = [];
+    const charsPerChunk = Math.floor(tokenLimit / 2.0);
+    for (let i = 0; i < text.length; i += charsPerChunk) {
+        chunks.push(text.slice(i, i + charsPerChunk));
+    }
+    return chunks;
+}
+
+async function streamChatCompletion(apiUrl, apiToken, model, messages, temperature, maxTokens, signal, onDelta, onError) {
+    const endpoint = buildApiEndpoint(apiUrl);
+    const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiToken
+        },
+        body: JSON.stringify({
+            model: model,
+            messages: messages,
+            temperature: temperature,
+            max_tokens: maxTokens,
+            stream: true
+        }),
+        signal: signal
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text().catch(() => '');
+        throw new Error('API 请求失败: ' + response.status + ' ' + response.statusText + (errorText ? ' - ' + errorText.slice(0, 200) : ''));
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let fullContent = '';
+    let finishReason = '';
+    let tokenCount = 0;
+    let streamError = null;
+
+    while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+
+        const chunk = decoder.decode(value);
+        const lines = chunk.split('\n').filter(line => line.trim() !== '');
+
+        for (const line of lines) {
+            if (line.startsWith('data: ')) {
+                const data = line.slice(6);
+                if (data === '[DONE]') continue;
+                try {
+                    const json = JSON.parse(data);
+
+                    if (json.error) {
+                        streamError = json.error.message || JSON.stringify(json.error);
+                        if (onError) onError(streamError);
+                        continue;
+                    }
+
+                    const delta = json.choices?.[0]?.delta?.content || '';
+                    if (delta) {
+                        fullContent += delta;
+                        tokenCount++;
+                        if (onDelta) onDelta(delta, fullContent, tokenCount);
+                    }
+                    const fr = json.choices?.[0]?.finish_reason;
+                    if (fr) finishReason = fr;
+                } catch(e) {}
+            }
+        }
+    }
+
+    return { content: fullContent, finishReason, tokenCount, error: streamError };
+}
+
+async function nonStreamChatCompletion(apiUrl, apiToken, model, messages, temperature, maxTokens) {
+    const endpoint = buildApiEndpoint(apiUrl);
+    const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+            'Content-Type': 'application/json',
+            'Authorization': 'Bearer ' + apiToken
+        },
+        body: JSON.stringify({
+            model: model,
+            messages: messages,
+            temperature: temperature,
+            max_tokens: maxTokens,
+            stream: false
+        })
+    });
+
+    if (!response.ok) {
+        const errorText = await response.text().catch(() => '');
+        throw new Error('API 请求失败: ' + response.status + (errorText ? ' - ' + errorText.slice(0, 200) : ''));
+    }
+
+    const data = await response.json();
+    if (data.error) {
+        throw new Error(data.error.message || JSON.stringify(data.error));
+    }
+    return data;
+}
+
+async function startFormat() {
+    const apiUrl = Storage.get(STORAGE_KEYS.AI_API_URL);
+    const apiToken = Storage.get(STORAGE_KEYS.AI_API_TOKEN);
+
+    if (!apiUrl || !apiToken) {
+        showToast('请先在设置中配置 API 地址和密钥', 'error');
+        document.getElementById('settingsOverlay').classList.add('visible');
+        return;
+    }
+
+    if (!originalContent.trim()) {
+        showToast('没有可排版的内容', 'error');
+        return;
+    }
+
+    if (await docLockManager.isLocked(originalContent)) {
+        showToast('该文档排版失败次数过多，已锁定', 'error');
+        return;
+    }
+
+    isProcessing = true;
+    formattedContent = '';
+    startTime = Date.now();
+    abortController = new AbortController();
+
+    const btnStart = document.getElementById('btnStart');
+    btnStart.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></svg> 停止';
+    btnStart.classList.remove('primary');
+    btnStart.classList.add('danger');
+    document.getElementById('btnSave').style.display = 'none';
+
+    setStepState('init', 'active');
+    addLog('开始排版流程', 'info');
+    addLog('原文长度: ' + originalContent.length + ' 字符, 估算 token: ~' + estimateTokenCount(originalContent), 'info');
+
+    updateConnectionStatus('connecting');
+
+    try {
+        const isPlainText = detectPlainText(originalContent);
+        const style = Storage.get(STORAGE_KEYS.AI_STYLE, 'standard');
+        let systemPrompt = getStylePrompt(style, isPlainText);
+        systemPrompt += '\n\n【重要】必须保留原文所有内容，不得遗漏任何字符。';
+
+        const hasLatex = /\$\$|\\\[|\\\(|\$[^\$\n]/.test(originalContent);
+        if (hasLatex) {
+            systemPrompt += '\n\n【公式保护】原文中包含 LaTeX 数学公式（如 $...$, $$...$$, \\(...\\), \\[...\\]），必须原样保留所有公式，不得修改公式内容、删除公式定界符或改变公式格式。公式两端的 $、$$、\\(、\\)、\\[、\\] 标记必须完整保留。';
+        }
+
+        const badge = document.getElementById('contentTypeBadge');
+        badge.style.display = 'inline-block';
+        badge.className = 'content-type-badge ' + (isPlainText ? 'plaintext' : 'markdown');
+        badge.textContent = isPlainText ? '纯文本' : (hasLatex ? 'Markdown+LaTeX' : 'Markdown');
+
+        const model = Storage.get(STORAGE_KEYS.AI_MODEL, 'default');
+        const contextLen = parseInt(Storage.get(STORAGE_KEYS.AI_CONTEXT_LEN, '4096'));
+        const temperature = parseFloat(Storage.get(STORAGE_KEYS.AI_TEMP, '0.7'));
+        const maxTokens = Math.min(parseInt(Storage.get(STORAGE_KEYS.AI_MAX_TOKENS, '2048')), contextLen - 512);
+
+        const systemPromptTokens = estimateTokenCount(systemPrompt);
+        const estimatedInputTokens = systemPromptTokens + estimateTokenCount(originalContent);
+        const availableForInput = contextLen - maxTokens - 200;
+        const shouldChunk = estimatedInputTokens > availableForInput;
+
+        addLog('模型上下文: ' + contextLen + ' tokens, 输出上限: ' + maxTokens + ' tokens, 可用输入: ~' + availableForInput + ' tokens', 'info');
+        addLog('估算输入需求: ~' + estimatedInputTokens + ' tokens (system ~' + systemPromptTokens + ' + 原文 ~' + estimateTokenCount(originalContent) + ')', 'info');
+
+        if (shouldChunk) {
+            addLog('文档超出单次处理能力，将使用分块排版模式', 'warn');
+        }
+
+        setStepState('connect', 'active');
+        addLog('正在连接 API: ' + apiUrl, 'info');
+
+        if (shouldChunk) {
+            await formatInChunks(apiUrl, apiToken, model, systemPrompt, temperature, maxTokens, contextLen);
+        } else {
+            await formatSinglePass(apiUrl, apiToken, model, systemPrompt, temperature, maxTokens);
+        }
+
+    } catch(e) {
+        if (e.name === 'AbortError') {
+            setStepState(STEPS[getCurrentStepIndex()], 'error');
+            addLog('用户中止了排版', 'warn');
+            showToast('已停止排版', 'info');
+        } else {
+            const stepIdx = getCurrentStepIndex();
+            setStepState(STEPS[stepIdx], 'error');
+            addLog('排版失败: ' + e.message, 'error');
+            showToast('排版失败: ' + e.message, 'error');
+            await docLockManager.recordFailure(originalContent);
+        }
+        updateConnectionStatus('disconnected');
+    } finally {
+        isProcessing = false;
+        abortController = null;
+        const btnStart = document.getElementById('btnStart');
+        btnStart.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="5 3 19 12 5 21 5 3"/></svg> 开始排版';
+        btnStart.classList.remove('danger');
+        btnStart.classList.add('primary');
+        updateStats();
+        updateRightPanel();
+    }
+}
+
+async function formatSinglePass(apiUrl, apiToken, model, systemPrompt, temperature, maxTokens) {
+    const hasLatex = /\$\$|\\\[|\\\(|\$[^\$\n]/.test(originalContent);
+    let contentToSend = originalContent;
+    if (hasLatex) {
+        contentToSend = protectLatex(originalContent);
+        addLog('已保护 ' + latexPlaceholders.length + ' 个 LaTeX 公式', 'info');
+    }
+
+    const prompt = systemPrompt + '\n\n原文：\n' + contentToSend + '\n\n请直接返回排版后的内容，不要添加任何解释。';
+
+    updateConnectionStatus('connecting');
+    setStepState('stream', 'active');
+    addLog('开始单次流式排版...', 'info');
+
+    let streamError = null;
+    const result = await streamChatCompletion(
+        apiUrl, apiToken, model,
+        [
+            { role: 'system', content: '你是一个专业的 Markdown 排版助手。' },
+            { role: 'user', content: prompt }
+        ],
+        temperature, maxTokens, abortController.signal,
+        (delta, full, count) => {
+            if (hasLatex) {
+                formattedContent = restoreLatex(full);
+            } else {
+                formattedContent = full;
+            }
+            updateStats();
+            updateRightPanel();
+            if (count === 1) {
+                updateConnectionStatus('connected');
+                addLog('开始接收到排版内容', 'success');
+            }
+        },
+        (error) => {
+            streamError = error;
+            addLog('SSE 流中收到错误: ' + error, 'error');
+        }
+    );
+
+    if (hasLatex) {
+        formattedContent = restoreLatex(result.content);
+    } else {
+        formattedContent = result.content;
+    }
+    document.getElementById('statTokens').textContent = '~' + result.tokenCount;
+
+    if (streamError && !result.content.trim()) {
+        throw new Error('模型处理失败: ' + streamError);
+    }
+
+    if (!result.content.trim()) {
+        setStepState('stream', 'error');
+        addLog('排版结果为空！可能原因：1) 文档超出模型上下文长度 2) 模型无法处理该内容 3) API返回了错误', 'error');
+        showToast('排版结果为空，文档可能超出模型上下文长度限制，请尝试分块排版或使用更大上下文的模型', 'error');
+        await docLockManager.recordFailure(originalContent);
+        return;
+    }
+
+    addLog('流式接收完成，共接收约 ' + result.tokenCount + ' 个token，排版结果 ' + result.content.length + ' 字符', 'success');
+
+    if (result.finishReason === 'length') {
+        setStepState('continue', 'active');
+        addLog('输出被截断 (finish_reason=length)，发起续写请求', 'warn');
+        await handleContinue(apiUrl, apiToken, model, temperature, maxTokens);
+    } else {
+        setStepState('continue', 'completed');
+    }
+
+    await handleVerify();
+}
+
+async function formatInChunks(apiUrl, apiToken, model, systemPrompt, temperature, maxTokens, contextLen) {
+    const hasLatex = /\$\$|\\\[|\\\(|\$[^\$\n]/.test(originalContent);
+    let contentToChunk = originalContent;
+    if (hasLatex) {
+        contentToChunk = protectLatex(originalContent);
+        addLog('已保护 ' + latexPlaceholders.length + ' 个 LaTeX 公式', 'info');
+    }
+
+    const chunks = splitContentForChunking(contentToChunk, contextLen, maxTokens);
+    addLog('文档已分为 ' + chunks.length + ' 个块进行排版', 'info');
+
+    const allResults = [];
+    const failedChunks = [];
+
+    for (let i = 0; i < chunks.length; i++) {
+        if (!isProcessing) break;
+
+        const chunk = chunks[i];
+        const chunkTokens = estimateTokenCount(chunk);
+        addLog('正在排版第 ' + (i + 1) + '/' + chunks.length + ' 块 (' + chunk.length + ' 字符, ~' + chunkTokens + ' tokens)...', 'info');
+
+        setStepState('stream', 'active');
+        if (i > 0) updateConnectionStatus('connecting');
+
+        const shortSystemPrompt = '你是排版助手。请排版以下文本，只返回排版结果。' + (hasLatex ? ' 公式占位符 %%LATEX_N%% 必须原样保留，不要修改。' : '');
+        const prompt = shortSystemPrompt + '\n\n' + chunk;
+
+        let streamError = null;
+        const result = await streamChatCompletion(
+            apiUrl, apiToken, model,
+            [
+                { role: 'system', content: shortSystemPrompt },
+                { role: 'user', content: prompt }
+            ],
+            temperature, maxTokens, abortController.signal,
+            (delta, full, count) => {
+                const rawJoined = allResults.join('\n\n') + (allResults.length > 0 ? '\n\n' : '') + full;
+                formattedContent = hasLatex ? restoreLatex(rawJoined) : rawJoined;
+                updateStats();
+                updateRightPanel();
+                if (count === 1) {
+                    updateConnectionStatus('connected');
+                }
+            },
+            (error) => {
+                streamError = error;
+                addLog('第 ' + (i + 1) + ' 块 SSE 错误: ' + error, 'error');
+            }
+        );
+
+        if (streamError && !result.content.trim()) {
+            addLog('第 ' + (i + 1) + ' 块排版失败: ' + streamError, 'error');
+            failedChunks.push({ index: i, chunk: chunk, error: streamError });
+            continue;
+        }
+
+        if (!result.content.trim()) {
+            addLog('第 ' + (i + 1) + ' 块排版结果为空', 'warn');
+            allResults.push(chunk);
+        } else {
+            allResults.push(result.content);
+        }
+
+        const rawJoined = allResults.join('\n\n');
+        formattedContent = hasLatex ? restoreLatex(rawJoined) : rawJoined;
+        updateStats();
+        updateRightPanel();
+        addLog('第 ' + (i + 1) + '/' + chunks.length + ' 块排版完成', 'success');
+    }
+
+    if (failedChunks.length > 0 && failedChunks.length < chunks.length) {
+        addLog('有 ' + failedChunks.length + ' 个块失败，尝试缩小后重试...', 'warn');
+        const halfMaxTokens = Math.floor(maxTokens / 2);
+        const retryChunks = [];
+
+        for (const fc of failedChunks) {
+            const subChunks = splitContentForChunking(fc.chunk, contextLen, halfMaxTokens);
+            addLog('失败块 ' + (fc.index + 1) + ' 拆分为 ' + subChunks.length + ' 个更小的块重试', 'info');
+            for (const sc of subChunks) {
+                retryChunks.push(sc);
+            }
+        }
+
+        for (let i = 0; i < retryChunks.length; i++) {
+            if (!isProcessing) break;
+
+            const chunk = retryChunks[i];
+            addLog('重试排版第 ' + (i + 1) + '/' + retryChunks.length + ' 块 (' + chunk.length + ' 字符)...', 'info');
+
+            setStepState('stream', 'active');
+            updateConnectionStatus('connecting');
+
+            const shortSystemPrompt = '你是排版助手。请排版以下文本，只返回排版结果。' + (hasLatex ? ' 公式占位符 %%LATEX_N%% 必须原样保留，不要修改。' : '');
+            const prompt = shortSystemPrompt + '\n\n' + chunk;
+
+            let streamError = null;
+            const result = await streamChatCompletion(
+                apiUrl, apiToken, model,
+                [
+                    { role: 'system', content: shortSystemPrompt },
+                    { role: 'user', content: prompt }
+                ],
+                temperature, halfMaxTokens, abortController.signal,
+                (delta, full, count) => {
+                    const rawAppend = (formattedContent ? '\n\n' : '') + full;
+                    formattedContent += rawAppend;
+                    updateStats();
+                    updateRightPanel();
+                    if (count === 1) updateConnectionStatus('connected');
+                },
+                (error) => {
+                    streamError = error;
+                    addLog('重试块 SSE 错误: ' + error, 'error');
+                }
+            );
+
+            if (result.content.trim()) {
+                allResults.push(result.content);
+                const rawJoined = allResults.join('\n\n');
+                formattedContent = hasLatex ? restoreLatex(rawJoined) : rawJoined;
+                updateStats();
+                updateRightPanel();
+                addLog('重试块 ' + (i + 1) + ' 排版成功', 'success');
+            } else {
+                addLog('重试块 ' + (i + 1) + ' 仍然失败，保留原文', 'warn');
+                allResults.push(chunk);
+                const rawJoined = allResults.join('\n\n');
+                formattedContent = hasLatex ? restoreLatex(rawJoined) : rawJoined;
+                updateStats();
+                updateRightPanel();
+            }
+        }
+    }
+
+    if (!formattedContent.trim()) {
+        setStepState('stream', 'error');
+        addLog('分块排版全部失败，结果为空', 'error');
+        showToast('分块排版失败，所有块的结果均为空。请检查模型上下文长度设置是否正确', 'error');
+        await docLockManager.recordFailure(originalContent);
+        return;
+    }
+
+    setStepState('continue', 'completed');
+    await handleVerify();
+}
+
+async function handleContinue(apiUrl, apiToken, model, temperature, maxTokens) {
+    const continuePrompt = '以下是原文和已排版的部分内容，请继续完成剩余的排版，确保不遗漏任何内容。直接从上次中断的地方继续，不要重复已输出的内容。\n\n【原文】：\n' + originalContent.slice(0, 3000) + '\n\n【已排版的内容】：\n' + formattedContent + '\n\n请继续完成上面的排版内容：';
+
+    try {
+        const data = await nonStreamChatCompletion(
+            apiUrl, apiToken, model,
+            [
+                { role: 'system', content: '你是一个专业的 Markdown 排版助手，只返回排版结果。请继续完成用户提供的原文的排版，不要重复已输出的内容。' },
+                { role: 'user', content: continuePrompt }
+            ],
+            temperature, maxTokens
+        );
+
+        const continueContent = data.choices?.[0]?.message?.content || '';
+        if (continueContent.trim()) {
+            formattedContent += '\n' + continueContent;
+            updateStats();
+            updateRightPanel();
+            addLog('续写完成，追加 ' + continueContent.length + ' 字符', 'success');
+        } else {
+            addLog('续写返回为空', 'warn');
+        }
+    } catch(e) {
+        addLog('续写请求失败: ' + e.message, 'error');
+    }
+}
+
+async function handleVerify() {
+    setStepState('verify', 'active');
+    addLog('正在校验内容完整性...', 'info');
+
+    const origLen = originalContent.replace(/\s+/g, '').length;
+    const fmtLen = formattedContent.replace(/\s+/g, '').length;
+    const ratio = origLen > 0 ? fmtLen / origLen : 0;
+
+    addLog('原文 ' + origLen + ' 字 / 排版 ' + fmtLen + ' 字 / 比率 ' + (ratio * 100).toFixed(1) + '%', 'info');
+
+    if (ratio < 0.5) {
+        setStepState('verify', 'error');
+        addLog('排版结果严重不足（不足原文50%），可能存在大量内容丢失', 'error');
+        showToast('排版结果严重不足，可能存在大量内容丢失', 'error');
+        await docLockManager.recordFailure(originalContent);
+        setStepState('done', 'error');
+        saveHistory(false);
+        return;
+    }
+
+    const checkResult = await checkContentLoss(originalContent, formattedContent);
+
+    if (checkResult.hasLoss) {
+        setStepState('verify', 'error');
+        addLog('完整性校验: 检测到内容可能丢失', 'warn');
+        await docLockManager.recordFailure(originalContent);
+        showToast('检测到内容可能丢失，请仔细检查', 'error');
+    } else {
+        addLog('完整性校验通过', 'success');
+        await docLockManager.resetFailures(originalContent);
+    }
+
+    setStepState('done', 'completed');
+    addLog('排版流程完成，耗时 ' + ((Date.now() - startTime) / 1000).toFixed(1) + 's', 'success');
+    showToast('排版完成！', 'success');
+
+    document.getElementById('btnSave').style.display = 'flex';
+    saveHistory(!checkResult.hasLoss);
+}
+
+function getCurrentStepIndex() {
+    const items = document.querySelectorAll('.step-item');
+    for (let i = items.length - 1; i >= 0; i--) {
+        if (items[i].classList.contains('active')) return i;
+    }
+    for (let i = items.length - 1; i >= 0; i--) {
+        if (items[i].classList.contains('error')) return i;
+    }
+    return 0;
+}
+
+function updateConnectionStatus(status) {
+    const el = document.getElementById('connectionStatus');
+    if (status === 'connected') {
+        el.className = 'status-badge connected';
+        el.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>已连接';
+    } else if (status === 'connecting') {
+        el.className = 'status-badge idle';
+        el.innerHTML = '<svg class="progress-ring" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12a9 9 0 1 1-6.219-8.56"/></svg>连接中...';
+    } else {
+        el.className = 'status-badge disconnected';
+        el.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>未连接';
+    }
+}
+
+function loadConfig() {
+    const url = Storage.get(STORAGE_KEYS.AI_API_URL);
+    const token = Storage.get(STORAGE_KEYS.AI_API_TOKEN);
+    const model = Storage.get(STORAGE_KEYS.AI_MODEL, 'default');
+    const contextLen = Storage.get(STORAGE_KEYS.AI_CONTEXT_LEN, '4096');
+    const temp = Storage.get(STORAGE_KEYS.AI_TEMP, '0.7');
+    const maxTokens = Storage.get(STORAGE_KEYS.AI_MAX_TOKENS, '2048');
+    const style = Storage.get(STORAGE_KEYS.AI_STYLE, 'standard');
+
+    if (url) document.getElementById('cfgApiUrl').value = url;
+    if (token) document.getElementById('cfgApiToken').value = token;
+    document.getElementById('cfgModel').value = model;
+    document.getElementById('cfgContextLen').value = contextLen;
+    document.getElementById('cfgTemp').value = temp;
+    document.getElementById('cfgMaxTokens').value = maxTokens;
+    document.getElementById('cfgStyle').value = style;
+}
+
+function saveConfig() {
+    const url = document.getElementById('cfgApiUrl').value.trim();
+    const token = document.getElementById('cfgApiToken').value.trim();
+    const model = document.getElementById('cfgModel').value.trim() || 'default';
+    const contextLen = document.getElementById('cfgContextLen').value || '4096';
+    const temp = document.getElementById('cfgTemp').value;
+    const maxTokens = document.getElementById('cfgMaxTokens').value;
+    const style = document.getElementById('cfgStyle').value;
+
+    if (url) Storage.set(STORAGE_KEYS.AI_API_URL, url);
+    if (token) Storage.set(STORAGE_KEYS.AI_API_TOKEN, token);
+    Storage.set(STORAGE_KEYS.AI_MODEL, model);
+    Storage.set(STORAGE_KEYS.AI_CONTEXT_LEN, contextLen);
+    Storage.set(STORAGE_KEYS.AI_TEMP, temp);
+    Storage.set(STORAGE_KEYS.AI_MAX_TOKENS, maxTokens);
+    Storage.set(STORAGE_KEYS.AI_STYLE, style);
+
+    document.getElementById('settingsOverlay').classList.remove('visible');
+    showToast('配置已保存', 'success');
+    addLog('API 配置已更新', 'info');
+}
+
+function initDivider() {
+    const divider = document.getElementById('panelDivider');
+    const left = document.getElementById('panelLeft');
+    const right = document.getElementById('panelRight');
+    const body = document.getElementById('appBody');
+    let isDragging = false;
+
+    divider.addEventListener('mousedown', (e) => {
+        isDragging = true;
+        divider.classList.add('active');
+        document.body.style.cursor = 'col-resize';
+        document.body.style.userSelect = 'none';
+        e.preventDefault();
+    });
+
+    document.addEventListener('mousemove', (e) => {
+        if (!isDragging) return;
+        const rect = body.getBoundingClientRect();
+        const x = e.clientX - rect.left;
+        const total = rect.width - 5;
+        const leftPct = Math.max(20, Math.min(80, (x / rect.width) * 100));
+        const rightPct = 100 - leftPct;
+        left.style.flex = 'none';
+        left.style.width = leftPct + '%';
+        right.style.flex = 'none';
+        right.style.width = rightPct + '%';
+    });
+
+    document.addEventListener('mouseup', () => {
+        if (isDragging) {
+            isDragging = false;
+            divider.classList.remove('active');
+            document.body.style.cursor = '';
+            document.body.style.userSelect = '';
+        }
+    });
+}
+
+function initDarkMode() {
+    const saved = Storage.get(STORAGE_KEYS.DARK_MODE);
+    if (saved === 'true') {
+        document.body.classList.add('dark-mode');
+        const hljsTheme = document.getElementById('hljs-theme');
+        if (hljsTheme) hljsTheme.href = 'https://cdn.bootcdn.net/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css';
+    }
+
+    document.getElementById('btnDark').addEventListener('click', () => {
+        document.body.classList.toggle('dark-mode');
+        const isDark = document.body.classList.contains('dark-mode');
+        Storage.set(STORAGE_KEYS.DARK_MODE, isDark);
+        const hljsTheme = document.getElementById('hljs-theme');
+        if (hljsTheme) hljsTheme.href = isDark
+            ? 'https://cdn.bootcdn.net/ajax/libs/highlight.js/11.9.0/styles/github-dark.min.css'
+            : 'https://cdn.bootcdn.net/ajax/libs/highlight.js/11.9.0/styles/github.min.css';
+    });
+}
+
+function loadContentFromUrl() {
+    const params = new URLSearchParams(window.location.search);
+    const fileId = params.get('f');
+    const transfer = params.get('transfer');
+
+    if (transfer === '1') {
+        const transferKey = 'ai_formatter_transfer';
+        const content = localStorage.getItem(transferKey);
+        if (content) {
+            originalContent = content;
+            localStorage.removeItem(transferKey);
+            displayOriginal();
+            addLog('通过 localStorage 传输加载内容成功', 'success');
+            return;
+        }
+    }
+
+    if (fileId) {
+        const apiUrl = 'upload.php';
+        fetch(apiUrl + '?action=load&fileId=' + encodeURIComponent(fileId))
+            .then(r => r.json())
+            .then(data => {
+                if (data.success && data.content) {
+                    originalContent = data.content;
+                    displayOriginal();
+                    addLog('文档加载成功: ' + fileId, 'success');
+                } else {
+                    showToast('文档加载失败', 'error');
+                    addLog('文档加载失败: ' + (data.error || '未知错误'), 'error');
+                }
+            })
+            .catch(e => {
+                showToast('文档加载失败: ' + e.message, 'error');
+                addLog('文档加载异常: ' + e.message, 'error');
+            });
+    }
+}
+
+function displayOriginal() {
+    const leftContent = document.getElementById('leftContent');
+    leftContent.className = 'panel-content raw-view';
+    if (originalContent.length > LARGE_DOC_THRESHOLD) {
+        const previewLen = RENDER_CHUNK_SIZE;
+        leftContent.textContent = originalContent.slice(0, previewLen) + '\n\n... (文档较长，仅显示前 ' + Math.round(previewLen / 1000) + 'K 字符) ...';
+    } else {
+        leftContent.textContent = originalContent;
+    }
+    document.getElementById('origCharCount').textContent = originalContent.length + ' 字符';
+    updateStats();
+
+    const title = originalContent.split('\n').find(l => l.trim()) || '未命名文档';
+    document.getElementById('docTitle').textContent = '— ' + title.slice(0, 30);
+
+    const isPlain = detectPlainText(originalContent);
+    const badge = document.getElementById('contentTypeBadge');
+    badge.style.display = 'inline-block';
+    badge.className = 'content-type-badge ' + (isPlain ? 'plaintext' : 'markdown');
+    badge.textContent = isPlain ? '纯文本' : 'Markdown';
+}
+
+function init() {
+    loadConfig();
+    loadContentFromUrl();
+    initDivider();
+    initDarkMode();
+    renderHistory();
+
+    document.getElementById('btnStart').addEventListener('click', () => {
+        if (isProcessing && abortController) {
+            abortController.abort();
+        } else {
+            startFormat();
+        }
+    });
+
+    document.getElementById('btnSettings').addEventListener('click', () => {
+        document.getElementById('settingsOverlay').classList.add('visible');
+    });
+
+    document.getElementById('settingsClose').addEventListener('click', () => {
+        document.getElementById('settingsOverlay').classList.remove('visible');
+    });
+
+    document.getElementById('settingsOverlay').addEventListener('click', (e) => {
+        if (e.target === e.currentTarget) {
+            e.currentTarget.classList.remove('visible');
+        }
+    });
+
+    document.getElementById('btnSaveConfig').addEventListener('click', saveConfig);
+
+    document.getElementById('btnResetConfig').addEventListener('click', () => {
+        document.getElementById('cfgApiUrl').value = '';
+        document.getElementById('cfgApiToken').value = '';
+        document.getElementById('cfgModel').value = 'default';
+        document.getElementById('cfgContextLen').value = '4096';
+        document.getElementById('cfgTemp').value = '0.7';
+        document.getElementById('cfgMaxTokens').value = '2048';
+        document.getElementById('cfgStyle').value = 'standard';
+    });
+
+    document.getElementById('btnHistory').addEventListener('click', () => {
+        document.getElementById('historyPanel').classList.toggle('visible');
+    });
+
+    document.getElementById('historyClose').addEventListener('click', () => {
+        document.getElementById('historyPanel').classList.remove('visible');
+    });
+
+    document.querySelectorAll('.panel-tab').forEach(tab => {
+        tab.addEventListener('click', () => {
+            const panel = tab.dataset.panel;
+            const view = tab.dataset.view;
+            tab.parentElement.querySelectorAll('.panel-tab').forEach(t => t.classList.remove('active'));
+            tab.classList.add('active');
+            if (panel === 'right') {
+                currentRightView = view;
+                updateRightPanel();
+            }
+        });
+    });
+
+    document.getElementById('btnCopy').addEventListener('click', () => {
+        if (formattedContent) {
+            navigator.clipboard.writeText(formattedContent).then(() => {
+                showToast('排版结果已复制到剪贴板', 'success');
+            }).catch(() => {
+                showToast('复制失败', 'error');
+            });
+        } else {
+            showToast('暂无排版结果', 'info');
+        }
+    });
+
+    document.getElementById('btnSave').addEventListener('click', async () => {
+        if (!formattedContent) return;
+        const btn = document.getElementById('btnSave');
+        btn.disabled = true;
+        btn.textContent = '上传中...';
+
+        try {
+            const fileName = (document.getElementById('docTitle').textContent.replace('— ', '') || 'AI排版文档') + '.md';
+            const r = await fetch('upload.php?action=upload', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ content: formattedContent, fileName: fileName, fileType: 'md' })
+            });
+            const data = await r.json();
+            if (data.success && data.fileId) {
+                const viewerUrl = 'md-viewer.html?f=' + encodeURIComponent(data.fileId);
+                window.location.href = viewerUrl;
+            } else {
+                throw new Error(data.error || '上传失败');
+            }
+        } catch(err) {
+            btn.disabled = false;
+            btn.innerHTML = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/></svg> 保存并跳转';
+            showToast('上传失败: ' + err.message, 'error');
+            navigator.clipboard.writeText(formattedContent);
+        }
+    });
+
+    document.getElementById('logToggle').addEventListener('click', () => {
+        document.getElementById('logPanel').classList.toggle('visible');
+    });
+
+    document.getElementById('logClose').addEventListener('click', () => {
+        document.getElementById('logPanel').classList.remove('visible');
+    });
+
+    addLog('AI 排版工作台已就绪', 'info');
+}
+
+document.addEventListener('DOMContentLoaded', init);
+</script>
+</body>
+</html>

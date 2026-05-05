@@ -1,0 +1,619 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>文档阅读器 - 入口</title>
+    
+    <!-- 使用 BootCDN 的 FontAwesome 图标 -->
+    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --bg-primary: #f8f8f9;
+            --bg-secondary: #ffffff;
+            --text-primary: #1c1c1e;
+            --text-secondary: #545458;
+            --text-muted: #98989d;
+            --border-color: #e5e5ea;
+            --accent-color: #50505a;
+            --accent-hover: #3a3a42;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 16px rgba(0,0,0,0.08);
+            --shadow-lg: 0 12px 32px rgba(0,0,0,0.12);
+            --radius-sm: 8px;
+            --radius-md: 14px;
+            --radius-lg: 20px;
+            --gradient-accent: linear-gradient(135deg, #6b6b78 0%, #50505a 100%);
+        }
+
+        @media (prefers-color-scheme: dark) {
+            :root {
+                --bg-primary: #111113;
+                --bg-secondary: #18181b;
+                --text-primary: #eaeaec;
+                --text-secondary: #a1a1aa;
+                --text-muted: #71717a;
+                --border-color: #2e2e33;
+                --accent-color: #a8a8b2;
+                --accent-hover: #c0c0ca;
+            }
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-primary);
+            background-image:
+                radial-gradient(circle at 15% 40%, rgba(80,80,90,0.03) 0%, transparent 55%),
+                radial-gradient(circle at 85% 20%, rgba(100,100,110,0.02) 0%, transparent 50%);
+            color: var(--text-primary);
+            min-height: 100vh;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            width: 100%;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 40px;
+        }
+        
+        .header h1 {
+            font-size: 36px;
+            font-weight: 700;
+            margin-bottom: 12px;
+            background: var(--gradient-accent);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .header p {
+            color: var(--text-secondary);
+            font-size: 16px;
+        }
+        
+        .card {
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-lg);
+            padding: 32px;
+            box-shadow: var(--shadow-md);
+            margin-bottom: 24px;
+        }
+        
+        .card-title {
+            font-size: 20px;
+            font-weight: 600;
+            margin-bottom: 8px;
+        }
+        
+        .card-description {
+            color: var(--text-secondary);
+            font-size: 14px;
+            margin-bottom: 20px;
+        }
+        
+        .upload-area {
+            border: 2px dashed var(--border-color);
+            border-radius: var(--radius-md);
+            padding: 40px;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            margin-bottom: 20px;
+        }
+        
+        .upload-area:hover {
+            border-color: var(--accent-color);
+            background: rgba(80,80,90,0.03);
+        }
+        
+        .upload-area.dragover {
+            border-color: var(--accent-color);
+            background: rgba(80,80,90,0.08);
+        }
+        
+        .upload-icon {
+            font-size: 48px;
+            margin-bottom: 16px;
+            color: var(--accent-color);
+        }
+        
+        .upload-icon i {
+            font-size: 48px;
+        }
+        
+        .upload-text {
+            color: var(--text-secondary);
+            font-size: 15px;
+        }
+        
+        .upload-hint {
+            color: var(--text-muted);
+            font-size: 13px;
+            margin-top: 8px;
+        }
+        
+        .btn-group {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+        }
+        
+        .btn {
+            flex: 1;
+            min-width: 200px;
+            padding: 14px 24px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            background: var(--bg-primary);
+            color: var(--text-secondary);
+            font-size: 15px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s ease;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        
+        .btn:hover:not(:disabled) {
+            background: var(--bg-hover);
+            color: var(--text-primary);
+            border-color: var(--text-muted);
+            transform: translateY(-1px);
+            box-shadow: var(--shadow-sm);
+        }
+        
+        .btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+        
+        .btn-primary {
+            background: var(--gradient-accent);
+            color: white;
+            border-color: transparent;
+        }
+        
+        .btn-primary:hover:not(:disabled) {
+            background: var(--accent-hover);
+            color: white;
+            border-color: transparent;
+        }
+        
+        .file-info {
+            display: none;
+            background: rgba(80,80,90,0.05);
+            border-radius: var(--radius-md);
+            padding: 16px;
+            margin-bottom: 20px;
+            border: 1px solid var(--border-color);
+        }
+        
+        .file-info.show {
+            display: block;
+        }
+        
+        .file-name {
+            font-weight: 600;
+            margin-bottom: 4px;
+        }
+        
+        .file-size {
+            color: var(--text-muted);
+            font-size: 13px;
+        }
+        
+        .status-message {
+            display: none;
+            padding: 12px 16px;
+            border-radius: var(--radius-md);
+            margin-bottom: 20px;
+            font-size: 14px;
+        }
+        
+        .status-message.show {
+            display: block;
+        }
+        
+        .status-message.error {
+            background: rgba(239, 68, 68, 0.1);
+            color: #ef4444;
+            border: 1px solid rgba(239, 68, 68, 0.2);
+        }
+        
+        .status-message.success {
+            background: rgba(16, 185, 129, 0.1);
+            color: #10b981;
+            border: 1px solid rgba(16, 185, 129, 0.2);
+        }
+        
+        .status-message.info {
+            background: rgba(59, 130, 246, 0.1);
+            color: #3b82f6;
+            border: 1px solid rgba(59, 130, 246, 0.2);
+        }
+        
+        /* 免责声明弹窗 */
+        .modal-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0, 0, 0, 0.5);
+            display: none;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            backdrop-filter: blur(4px);
+        }
+        
+        .modal-overlay.show {
+            display: flex;
+        }
+        
+        .modal-content {
+            background: var(--bg-secondary);
+            border-radius: var(--radius-lg);
+            max-width: 500px;
+            width: 90%;
+            max-height: 80vh;
+            overflow-y: auto;
+            box-shadow: var(--shadow-lg);
+            animation: modalIn 0.3s ease;
+        }
+        
+        @keyframes modalIn {
+            from {
+                opacity: 0;
+                transform: translateY(-20px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        .modal-header {
+            padding: 20px 24px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .modal-header i {
+            font-size: 24px;
+            color: #f59e0b;
+        }
+        
+        .modal-header h3 {
+            font-size: 18px;
+            font-weight: 600;
+            margin: 0;
+        }
+        
+        .modal-body {
+            padding: 24px;
+        }
+        
+        .modal-body p {
+            color: var(--text-secondary);
+            line-height: 1.7;
+            margin-bottom: 16px;
+        }
+        
+        .modal-body ul {
+            margin: 16px 0;
+            padding-left: 20px;
+            color: var(--text-secondary);
+        }
+        
+        .modal-body li {
+            margin: 8px 0;
+            line-height: 1.6;
+        }
+        
+        .modal-body strong {
+            color: var(--text-primary);
+        }
+        
+        .modal-footer {
+            padding: 16px 24px 24px;
+            display: flex;
+            gap: 12px;
+            justify-content: flex-end;
+        }
+        
+        .modal-footer .btn {
+            min-width: 120px;
+            flex: none;
+        }
+        
+        @media (max-width: 600px) {
+            .header h1 {
+                font-size: 28px;
+            }
+            
+            .card {
+                padding: 24px;
+            }
+            
+            .btn {
+                min-width: 100%;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1><i class="fa-regular fa-file-lines"></i> 文档阅读器</h1>
+            <p>上传 Markdown 或 TXT 文档，支持本地预览和服务器浏览</p>
+        </div>
+        
+        <div class="card">
+            <div class="file-info" id="fileInfo">
+                <div class="file-name" id="fileName"></div>
+                <div class="file-size" id="fileSize"></div>
+            </div>
+            
+            <div class="status-message" id="statusMessage"></div>
+            
+            <div class="upload-area" id="uploadArea">
+                <div class="upload-icon"><i class="fa-solid fa-folder-open"></i></div>
+                <div class="upload-text">点击或拖拽文件到这里</div>
+                <div class="upload-hint">支持 .md, .txt, .markdown 格式</div>
+            </div>
+            
+            <input type="file" id="fileInput" style="display: none;" accept=".md,.markdown,.txt">
+            
+            <div class="btn-group">
+                <button class="btn" id="localViewBtn" disabled>
+                    <i class="fa-regular fa-eye"></i> 本地预览
+                </button>
+                <button class="btn btn-primary" id="uploadViewBtn" disabled>
+                    <i class="fa-solid fa-cloud-arrow-up"></i> 上传服务器浏览
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <!-- 免责声明弹窗 -->
+    <div class="modal-overlay" id="disclaimerModal">
+        <div class="modal-content">
+            <div class="modal-header">
+                <i class="fa-solid fa-triangle-exclamation"></i>
+                <h3>上传免责声明</h3>
+            </div>
+            <div class="modal-body">
+                <p>您即将上传文档到服务器，请仔细阅读以下条款：</p>
+                <ul>
+                    <li><strong>数据安全：</strong>上传的文件将被存储在服务器上，服务器管理员有权查看和管理这些文件。</li>
+                    <li><strong>隐私风险：</strong>请勿上传包含个人隐私、敏感信息或机密内容的文档。</li>
+                    <li><strong>内容合规：</strong>禁止上传违法违规、侵权或不当内容，违者将承担相应法律责任。</li>
+                    <li><strong>数据保留：</strong>服务器可能会定期清理文件，不保证永久保存。</li>
+                </ul>
+                <p>如果您不同意以上条款，可以选择<strong>本地预览</strong>模式，文档将不会上传到服务器。</p>
+            </div>
+            <div class="modal-footer">
+                <button class="btn" id="disagreeBtn">
+                    <i class="fa-solid fa-xmark"></i> 不同意
+                </button>
+                <button class="btn btn-primary" id="agreeBtn">
+                    <i class="fa-solid fa-check"></i> 同意并上传
+                </button>
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        let selectedFile = null;
+        let fileContent = null;
+        
+        const uploadArea = document.getElementById('uploadArea');
+        const fileInput = document.getElementById('fileInput');
+        const fileInfo = document.getElementById('fileInfo');
+        const fileName = document.getElementById('fileName');
+        const fileSize = document.getElementById('fileSize');
+        const localViewBtn = document.getElementById('localViewBtn');
+        const uploadViewBtn = document.getElementById('uploadViewBtn');
+        const statusMessage = document.getElementById('statusMessage');
+        const disclaimerModal = document.getElementById('disclaimerModal');
+        const agreeBtn = document.getElementById('agreeBtn');
+        const disagreeBtn = document.getElementById('disagreeBtn');
+        
+        // 点击上传区域
+        uploadArea.addEventListener('click', () => fileInput.click());
+        
+        // 拖拽事件
+        uploadArea.addEventListener('dragover', (e) => {
+            e.preventDefault();
+            uploadArea.classList.add('dragover');
+        });
+        
+        uploadArea.addEventListener('dragleave', () => {
+            uploadArea.classList.remove('dragover');
+        });
+        
+        uploadArea.addEventListener('drop', (e) => {
+            e.preventDefault();
+            uploadArea.classList.remove('dragover');
+            const files = e.dataTransfer.files;
+            if (files.length > 0) {
+                handleFile(files[0]);
+            }
+        });
+        
+        // 文件选择
+        fileInput.addEventListener('change', (e) => {
+            if (e.target.files.length > 0) {
+                handleFile(e.target.files[0]);
+            }
+        });
+        
+        function handleFile(file) {
+            // 验证文件类型
+            const validTypes = ['.md', '.markdown', '.txt', 'text/markdown', 'text/plain'];
+            const fileExt = '.' + file.name.split('.').pop().toLowerCase();
+            
+            if (!validTypes.includes(fileExt) && !validTypes.includes(file.type)) {
+                showStatus('请选择 .md, .markdown 或 .txt 格式的文件', 'error');
+                return;
+            }
+            
+            selectedFile = file;
+            
+            // 显示文件信息
+            fileName.textContent = file.name;
+            fileSize.textContent = formatFileSize(file.size);
+            fileInfo.classList.add('show');
+            
+            // 启用按钮
+            localViewBtn.disabled = false;
+            uploadViewBtn.disabled = false;
+            
+            // 读取文件内容
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                fileContent = e.target.result;
+            };
+            reader.readAsText(file);
+            
+            hideStatus();
+        }
+        
+        function formatFileSize(bytes) {
+            if (bytes === 0) return '0 Bytes';
+            const k = 1024;
+            const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+            const i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(2)) + ' ' + sizes[i];
+        }
+        
+        function showStatus(message, type = 'info') {
+            statusMessage.textContent = message;
+            statusMessage.className = 'status-message show ' + type;
+        }
+        
+        function hideStatus() {
+            statusMessage.classList.remove('show');
+        }
+        
+        // 本地预览
+        localViewBtn.addEventListener('click', () => {
+            doLocalPreview();
+        });
+        
+        // 显示免责声明弹窗
+        function showDisclaimerModal() {
+            disclaimerModal.classList.add('show');
+        }
+        
+        // 隐藏免责声明弹窗
+        function hideDisclaimerModal() {
+            disclaimerModal.classList.remove('show');
+        }
+        
+        // 执行本地预览
+        function doLocalPreview() {
+            if (!selectedFile || !fileContent) return;
+            
+            // 将内容存储到 localStorage
+            const storageKey = 'md_viewer_local_content';
+            const data = {
+                content: fileContent,
+                fileName: selectedFile.name,
+                timestamp: Date.now()
+            };
+            localStorage.setItem(storageKey, JSON.stringify(data));
+            
+            // 打开 md-viewer.html 并传递参数（添加来源标记）
+            window.open('md-viewer.html?local=1&from=mdviewer', '_blank');
+        }
+        
+        // 执行服务器上传
+        async function doServerUpload() {
+            if (!selectedFile || !fileContent) return;
+            
+            uploadViewBtn.disabled = true;
+            hideDisclaimerModal();
+            showStatus('正在上传...', 'info');
+            
+            try {
+                const response = await fetch('upload.php?action=upload', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        content: fileContent,
+                        fileName: selectedFile.name,
+                        fileType: selectedFile.name.endsWith('.md') || selectedFile.name.endsWith('.markdown') ? 'md' : 'txt'
+                    })
+                });
+                
+                const data = await response.json();
+                
+                if (data.success) {
+                    showStatus('上传成功！', 'success');
+                    // 打开 md-viewer.html 并传递文件ID（添加来源标记）
+                    window.open('md-viewer.html?f=' + encodeURIComponent(data.fileId) + '&from=mdviewer', '_blank');
+                } else {
+                    // 检查是否是频率限制错误
+                    if (response.status === 429) {
+                        showStatus('服务器繁忙，请稍后再试试吧', 'error');
+                    } else {
+                        showStatus(data.error || '上传失败', 'error');
+                    }
+                }
+            } catch (error) {
+                showStatus('网络错误，请稍后重试', 'error');
+                console.error(error);
+            }
+            
+            uploadViewBtn.disabled = false;
+        }
+        
+        // 上传服务器浏览按钮点击 - 显示免责声明
+        uploadViewBtn.addEventListener('click', () => {
+            if (!selectedFile || !fileContent) return;
+            showDisclaimerModal();
+        });
+        
+        // 同意按钮 - 继续上传
+        agreeBtn.addEventListener('click', () => {
+            doServerUpload();
+        });
+        
+        // 不同意按钮 - 切换到本地预览
+        disagreeBtn.addEventListener('click', () => {
+            hideDisclaimerModal();
+            doLocalPreview();
+        });
+        
+        // 点击遮罩层关闭弹窗（可选）
+        disclaimerModal.addEventListener('click', (e) => {
+            if (e.target === disclaimerModal) {
+                hideDisclaimerModal();
+            }
+        });
+    </script>
+</body>
+</html>

@@ -1,0 +1,3255 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Chat Viewer</title>
+    
+    <!-- KaTeX - 使用 BootCDN 国内镜像 -->
+    <link rel="stylesheet" href="https://cdn.bootcdn.net/ajax/libs/KaTeX/0.16.9/katex.min.css">
+    <script defer src="https://cdn.bootcdn.net/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+    <script defer src="https://cdn.bootcdn.net/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+    
+    <!-- Marked.js - 多 CDN 回退加载 -->
+    <script src="https://cdn.bootcdn.net/ajax/libs/marked/9.1.6/marked.min.js"></script>
+    <script>
+        // CDN 回退机制：如果 marked 未加载成功，尝试其他 CDN
+        if (typeof marked === 'undefined') {
+            document.write('<script src="https://cdn.jsdelivr.net/npm/marked@9.1.6/marked.min.js"><\/script>');
+        }
+    </script>
+    <script>
+        // 最终回退：使用 unpkg
+        if (typeof marked === 'undefined') {
+            document.write('<script src="https://unpkg.com/marked@9.1.6/marked.min.js"><\/script>');
+        }
+    </script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        :root {
+            --bg-primary: #f8f8f9;
+            --bg-secondary: #ffffff;
+            --bg-sidebar: #f3f3f4;
+            --bg-hover: #ececef;
+            --text-primary: #1c1c1e;
+            --text-secondary: #545458;
+            --text-muted: #98989d;
+            --border-color: #e5e5ea;
+            --accent-color: #50505a;
+            --accent-hover: #3a3a42;
+            --user-bg: #f5f5f7;
+            --assistant-bg: #ffffff;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.04);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.06);
+            --shadow-lg: 0 10px 30px rgba(0,0,0,0.10);
+            --radius-sm: 8px;
+            --radius-md: 12px;
+            --radius-lg: 18px;
+            --transition-fast: 0.15s ease;
+            --transition-normal: 0.25s ease;
+            --transition-slow: 0.35s ease;
+            
+            /* 艺术增强变量 */
+            --glass-bg: rgba(255,255,255,0.75);
+            --glass-border: rgba(255,255,255,0.55);
+            --glass-blur: blur(20px) saturate(1.3);
+            --gradient-warm: linear-gradient(135deg, #6b6b78 0%, #50505a 100%);
+            --gradient-user: linear-gradient(135deg, #e0e0e5 0%, #d0d0d8 100%);
+            --gradient-ai: linear-gradient(135deg, #585862 0%, #404048 100%);
+            --glow-accent: 0 0 20px rgba(80,80,90,0.12);
+            --message-shadow: 0 2px 8px rgba(0,0,0,0.05), 0 8px 24px rgba(0,0,0,0.03);
+            --message-shadow-user: 0 2px 8px rgba(80,80,90,0.08), 0 8px 24px rgba(80,80,90,0.05);
+        }
+        
+        [data-theme="dark"] {
+            --bg-primary: #0f0f11;
+            --bg-secondary: #18181b;
+            --bg-sidebar: #141416;
+            --bg-hover: #222225;
+            --text-primary: #eaeaec;
+            --text-secondary: #a1a1aa;
+            --text-muted: #71717a;
+            --border-color: #2e2e33;
+            --accent-color: #a8a8b2;
+            --accent-hover: #c0c0ca;
+            --user-bg: #1c1c1f;
+            --assistant-bg: #18181b;
+            --shadow-sm: 0 1px 3px rgba(0,0,0,0.20);
+            --shadow-md: 0 4px 12px rgba(0,0,0,0.30);
+            --shadow-lg: 0 10px 30px rgba(0,0,0,0.40);
+            
+            /* 暗色艺术增强 */
+            --glass-bg: rgba(24,24,27,0.82);
+            --glass-border: rgba(46,46,51,0.60);
+            --glass-blur: blur(20px) saturate(1.15);
+            --gradient-warm: linear-gradient(135deg, #90909a 0%, #707078 100%);
+            --gradient-user: linear-gradient(135deg, #2e2e34 0%, #26262c 100%);
+            --gradient-ai: linear-gradient(135deg, #505058 0%, #38383f 100%);
+            --glow-accent: 0 0 20px rgba(168,168,178,0.08);
+            --message-shadow: 0 2px 8px rgba(0,0,0,0.30), 0 8px 24px rgba(0,0,0,0.18);
+            --message-shadow-user: 0 2px 8px rgba(168,168,178,0.06), 0 8px 24px rgba(168,168,178,0.04);
+        }
+        
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+            background: var(--bg-primary);
+            background-image: 
+                radial-gradient(circle at 20% 50%, rgba(80,80,90,0.03) 0%, transparent 50%),
+                radial-gradient(circle at 80% 20%, rgba(120,120,130,0.02) 0%, transparent 50%);
+            background-attachment: fixed;
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+            line-height: 1.6;
+        }
+        
+        .app-container {
+            display: flex;
+            height: 100vh;
+            opacity: 0;
+            animation: fadeIn 0.5s ease forwards;
+        }
+        
+        @keyframes fadeIn {
+            to { opacity: 1; }
+        }
+        
+        /* Sidebar */
+        .sidebar {
+            width: 320px;
+            min-width: 320px;
+            background: var(--bg-sidebar);
+            border-right: 1px solid var(--border-color);
+            display: flex;
+            flex-direction: column;
+            transition: width var(--transition-normal), min-width var(--transition-normal), transform var(--transition-normal);
+            position: relative;
+            flex-shrink: 0;
+        }
+        
+        .sidebar.collapsed {
+            width: 60px;
+            min-width: 60px;
+        }
+        
+        .sidebar.collapsed .sidebar-header h1,
+        .sidebar.collapsed .sidebar-header p,
+        .sidebar.collapsed .search-box,
+        .sidebar.collapsed .search-stats,
+        .sidebar.collapsed .toc-title,
+        .sidebar.collapsed .toc-item .content,
+        .sidebar.collapsed .toc-item .time {
+            display: none;
+        }
+        
+        .sidebar.collapsed .toc-item {
+            justify-content: center;
+            padding: 12px 0;
+        }
+        
+        .sidebar.collapsed .toc-item .icon {
+            margin: 0;
+        }
+        
+        .sidebar.collapsed .sidebar-toggle {
+            right: auto;
+            left: 50%;
+            transform: translateX(-50%);
+            top: 12px;
+        }
+        
+        /* Sidebar toggle button - positioned at top */
+        .sidebar-toggle {
+            position: absolute;
+            right: 20px;
+            top: 10px;
+            width: 32px;
+            height: 32px;
+            background: transparent;
+            border: none;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 100;
+            transition: background var(--transition-fast);
+            padding: 0;
+        }
+        
+        .sidebar-toggle:hover {
+            background: var(--bg-hover);
+        }
+        
+        .sidebar-toggle::before {
+            content: '';
+            display: block;
+            width: 0;
+            height: 0;
+            border-top: 5px solid transparent;
+            border-bottom: 5px solid transparent;
+            border-right: 6px solid var(--text-secondary);
+            transition: transform var(--transition-fast);
+            transform: translateX(-1px);
+        }
+        
+        .sidebar.collapsed .sidebar-toggle::before {
+            transform: rotate(180deg) translateX(1px);
+            border-right: none;
+            border-left: 6px solid var(--text-secondary);
+        }
+        
+        /* Optimize animation performance - 只给实际动画的元素 */
+        .sidebar {
+            will-change: width, min-width;
+        }
+        
+        .sidebar-header {
+            padding: 24px 20px;
+            border-bottom: 1px solid var(--border-color);
+            background: linear-gradient(180deg, var(--bg-secondary) 0%, var(--bg-sidebar) 100%);
+        }
+        
+        .sidebar-header h1 {
+            font-size: 18px;
+            font-weight: 700;
+            color: var(--text-primary);
+            margin-bottom: 4px;
+            letter-spacing: -0.5px;
+            background: var(--gradient-warm);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        
+        .sidebar-header p {
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        
+        .search-box {
+            padding: 16px 20px;
+            border-bottom: 1px solid var(--border-color);
+            position: relative;
+        }
+        
+        .search-box input {
+            width: 100%;
+            padding: 10px 14px 10px 38px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            font-size: 14px;
+            background: var(--bg-secondary);
+            color: var(--text-primary);
+            transition: border-color, box-shadow var(--transition-fast);
+        }
+        
+        .search-box input:focus {
+            outline: none;
+            border-color: var(--accent-color);
+            box-shadow: 0 0 0 3px rgba(80,80,90,0.10), 0 2px 8px rgba(80,80,90,0.08);
+        }
+        
+        .search-icon {
+            position: absolute;
+            left: 32px;
+            top: 50%;
+            transform: translateY(-50%);
+            width: 16px;
+            height: 16px;
+            border: 2px solid var(--text-muted);
+            border-radius: 50%;
+            opacity: 0.5;
+        }
+        
+        .search-icon::after {
+            content: '';
+            position: absolute;
+            right: -4px;
+            bottom: -4px;
+            width: 6px;
+            height: 2px;
+            background: var(--text-muted);
+            transform: rotate(45deg);
+        }
+        
+        .search-stats {
+            padding: 8px 20px;
+            font-size: 12px;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border-color);
+            display: none;
+        }
+        
+        .search-stats.active {
+            display: block;
+        }
+        
+        .toc-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 12px;
+        }
+        
+        .toc-title {
+            font-size: 11px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.8px;
+            padding: 12px 8px 8px;
+            margin-bottom: 4px;
+        }
+        
+        .toc-item {
+            padding: 12px 14px;
+            margin: 4px 0;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            font-size: 14px;
+            display: flex;
+            align-items: flex-start;
+            gap: 12px;
+            border: 1px solid transparent;
+            position: relative;
+        }
+        
+        .toc-item:hover {
+            background: var(--bg-hover);
+            border-color: rgba(80,80,90,0.12);
+            transform: translateX(2px);
+        }
+        
+        .toc-item.active {
+            background: linear-gradient(135deg, #50505a 0%, #3a3a42 100%);
+            color: white;
+            border-color: transparent;
+            box-shadow: 0 2px 12px rgba(80,80,90,0.25);
+            transform: translateX(2px);
+        }
+        
+        [data-theme="dark"] .toc-item.active {
+            background: linear-gradient(135deg, #a8a8b2 0%, #888890 100%);
+            color: #1a1714;
+            box-shadow: 0 2px 16px rgba(160,160,170,0.20);
+        }
+        
+        .toc-item .icon {
+            width: 28px;
+            height: 28px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 12px;
+            flex-shrink: 0;
+            background: rgba(80,80,90,0.08);
+            font-weight: 600;
+            transition: all var(--transition-fast);
+        }
+        
+        .toc-item:hover .icon {
+            background: rgba(80,80,90,0.15);
+            transform: scale(1.05);
+        }
+        
+        .toc-item.active .icon {
+            background: rgba(255,255,255,0.2);
+            box-shadow: 0 2px 6px rgba(0,0,0,0.1);
+        }
+        
+        .toc-item .content {
+            flex: 1;
+            min-width: 0;
+        }
+        
+        .toc-item .title {
+            font-weight: 500;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .toc-item .preview {
+            font-size: 12px;
+            opacity: 0.7;
+            margin-top: 3px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .toc-item .time {
+            font-size: 11px;
+            opacity: 0.5;
+            margin-top: 4px;
+        }
+        
+        /* Main Content */
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            background: var(--bg-primary);
+            contain: layout style;  /* GPU加速：限制重排范围 */
+        }
+        
+        .chat-header {
+            padding: 16px 28px;
+            background: var(--glass-bg);
+            backdrop-filter: var(--glass-blur);
+            -webkit-backdrop-filter: var(--glass-blur);
+            border-bottom: 1px solid var(--glass-border);
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            box-shadow: var(--shadow-sm);
+            z-index: 10;
+            position: relative;
+        }
+        
+        .chat-header-left {
+            display: flex;
+            align-items: center;
+            gap: 16px;
+        }
+        
+        .chat-header h2 {
+            font-size: 17px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        .chat-meta {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-size: 13px;
+            color: var(--text-muted);
+        }
+        
+        .badge {
+            background: linear-gradient(135deg, rgba(80,80,90,0.08) 0%, rgba(160,160,170,0.10) 100%);
+            color: var(--text-secondary);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            border: 1px solid rgba(80,80,90,0.1);
+        }
+        
+        .badge-model {
+            background: var(--gradient-warm);
+            color: white;
+            border-color: transparent;
+            box-shadow: 0 2px 6px rgba(80,80,90,0.2);
+        }
+        
+        .chat-header-actions {
+            display: flex;
+            gap: 8px;
+        }
+        
+        .btn {
+            padding: 8px 16px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            background: var(--bg-secondary);
+            color: var(--text-secondary);
+            font-size: 13px;
+            cursor: pointer;
+            transition: all var(--transition-fast);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .btn::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: linear-gradient(135deg, transparent 0%, rgba(80,80,90,0.05) 100%);
+            opacity: 0;
+            transition: opacity var(--transition-fast);
+        }
+        
+        .btn:hover {
+            background: var(--bg-hover);
+            border-color: var(--text-muted);
+            color: var(--text-primary);
+            transform: translateY(-1px);
+            box-shadow: 0 2px 8px rgba(44,40,36,0.08);
+        }
+        
+        .btn:hover::before {
+            opacity: 1;
+        }
+        
+        .btn:active {
+            transform: translateY(0);
+        }
+        
+        .btn-primary {
+            background: var(--gradient-warm);
+            color: white;
+            border-color: transparent;
+            box-shadow: 0 2px 8px rgba(80,80,90,0.2);
+        }
+        
+        .btn-primary:hover {
+            background: var(--gradient-ai);
+            box-shadow: var(--glow-accent), 0 4px 12px rgba(80,80,90,0.25);
+            transform: translateY(-1px);
+        }
+        
+        /* Messages */
+        .messages-container {
+            flex: 1;
+            overflow-y: auto;
+            padding: 24px 28px;
+            scroll-behavior: smooth;
+            min-height: 0;
+            position: relative;
+            contain: content;  /* GPU加速：独立渲染层 */
+        }
+        
+        .message {
+            display: flex;
+            margin-bottom: 28px;
+            opacity: 0;
+            transform: translateY(16px);
+            animation: messageIn 0.4s ease forwards;
+            flex-shrink: 0;
+            contain: layout style paint;
+        }
+        
+        @keyframes messageIn {
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+        
+        /* Staggered entrance animation - 消息依次入场 */
+        .message:nth-child(1) { animation-delay: 0.02s; }
+        .message:nth-child(2) { animation-delay: 0.04s; }
+        .message:nth-child(3) { animation-delay: 0.06s; }
+        .message:nth-child(4) { animation-delay: 0.08s; }
+        .message:nth-child(5) { animation-delay: 0.10s; }
+        .message:nth-child(6) { animation-delay: 0.12s; }
+        .message:nth-child(7) { animation-delay: 0.14s; }
+        .message:nth-child(8) { animation-delay: 0.16s; }
+        .message:nth-child(9) { animation-delay: 0.18s; }
+        .message:nth-child(10) { animation-delay: 0.20s; }
+        .message:nth-child(n+11) { animation-delay: 0.22s; }
+
+        .message.user {
+            flex-direction: row-reverse;
+        }
+        
+        .avatar {
+            width: 38px;
+            height: 38px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: 600;
+            font-size: 13px;
+            flex-shrink: 0;
+            margin: 0 14px;
+            transition: transform var(--transition-fast), box-shadow var(--transition-fast);
+            position: relative;
+            letter-spacing: -0.3px;
+        }
+        
+        .avatar::after {
+            content: '';
+            position: absolute;
+            inset: -2px;
+            border-radius: 50%;
+            background: inherit;
+            filter: blur(8px);
+            opacity: 0;
+            transition: opacity var(--transition-fast);
+            z-index: -1;
+        }
+        
+        .avatar:hover {
+            transform: scale(1.08);
+        }
+        
+        .avatar:hover::after {
+            opacity: 0.4;
+        }
+        
+        .message.user .avatar {
+            background: var(--gradient-user);
+            color: #5a5040;
+            box-shadow: 0 2px 8px rgba(180,160,130,0.25);
+        }
+        
+        .message.assistant .avatar {
+            background: var(--gradient-ai);
+            color: #f0e6d6;
+            box-shadow: 0 2px 10px rgba(90,80,60,0.30);
+        }
+        
+        .message-content-wrapper {
+            max-width: 80%;
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        
+        .message.user .message-content-wrapper {
+            align-items: flex-end;
+        }
+        
+        .message-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 6px;
+            font-size: 12px;
+            color: var(--text-muted);
+            opacity: 1;
+        }
+        
+        .message-content {
+            padding: 18px 22px;
+            border-radius: var(--radius-lg);
+            font-size: 15px;
+            line-height: 1.75;
+            overflow-wrap: break-word;
+            word-break: break-word;
+            max-width: 100%;
+            min-width: 0;
+            overflow-x: auto;
+            position: relative;
+            transition: box-shadow var(--transition-normal), transform var(--transition-fast);
+        }
+        
+        .message-content:hover {
+            transform: translateY(-1px);
+        }
+        
+        .message.user .message-content {
+            background: linear-gradient(135deg, #faf7f3 0%, #f5f2ed 100%);
+            color: var(--text-primary);
+            border-bottom-right-radius: var(--radius-sm);
+            box-shadow: var(--message-shadow-user);
+            border: 1px solid rgba(160,160,170,0.15);
+        }
+        
+        .message.user .message-content:hover {
+            box-shadow: 0 4px 16px rgba(80,80,90,0.12), 0 12px 32px rgba(80,80,90,0.08);
+        }
+        
+        .message.assistant .message-content {
+            background: var(--assistant-bg);
+            color: var(--text-primary);
+            border-bottom-left-radius: var(--radius-sm);
+            border: 1px solid var(--border-color);
+            box-shadow: var(--message-shadow);
+        }
+        
+        .message.assistant .message-content:hover {
+            box-shadow: 0 4px 16px rgba(44,40,36,0.10), 0 12px 32px rgba(44,40,36,0.06);
+        }
+        
+        /* Markdown Styles */
+        .message-content h1,
+        .message-content h2,
+        .message-content h3,
+        .message-content h4 {
+            margin: 24px 0 14px 0;
+            font-weight: 600;
+            line-height: 1.4;
+            color: var(--text-primary);
+        }
+        
+        .message-content h1 {
+            font-size: 22px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid var(--border-color);
+        }
+        
+        .message-content h2 {
+            font-size: 18px;
+            color: var(--accent-color);
+        }
+        
+        .message-content h3 {
+            font-size: 16px;
+        }
+        
+        .message-content p {
+            margin: 12px 0;
+        }
+        
+        .message-content ul,
+        .message-content ol {
+            margin: 12px 0;
+            padding-left: 24px;
+        }
+        
+        .message-content li {
+            margin: 6px 0;
+        }
+        
+        .message-content code {
+            background: rgba(0,0,0,0.04);
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-family: 'SF Mono', 'Monaco', 'Consolas', monospace;
+            font-size: 14px;
+        }
+        
+        .message-content pre {
+            background: #1e1e1e;
+            padding: 0;
+            border-radius: var(--radius-md);
+            overflow-x: auto;
+            margin: 18px 0;
+            border: 1px solid rgba(255,255,255,0.08);
+            position: relative;
+            box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+        }
+        
+        .message-content pre::before {
+            content: '';
+            display: block;
+            height: 32px;
+            background: linear-gradient(180deg, #2d2d2d 0%, #1e1e1e 100%);
+            border-bottom: 1px solid rgba(255,255,255,0.06);
+            border-radius: var(--radius-md) var(--radius-md) 0 0;
+            position: relative;
+        }
+        
+        .message-content pre::after {
+            content: '● ● ●';
+            position: absolute;
+            top: 8px;
+            left: 14px;
+            font-size: 10px;
+            letter-spacing: 4px;
+            color: #5c5c5c;
+        }
+        
+        /* 代码复制按钮 */
+        .code-copy-btn {
+            position: absolute;
+            top: 8px;
+            right: 8px;
+            padding: 4px 10px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            color: var(--text-muted);
+            font-size: 11px;
+            cursor: pointer;
+            opacity: 0;
+            transition: opacity var(--transition-fast), background var(--transition-fast);
+            z-index: 5;
+        }
+        
+        pre:hover .code-copy-btn {
+            opacity: 1;
+        }
+        
+        .code-copy-btn:hover {
+            background: var(--accent-color);
+            color: white;
+            border-color: var(--accent-color);
+        }
+        
+        .code-copy-btn.copied {
+            background: #4caf50;
+            color: white;
+            border-color: #4caf50;
+        }
+        
+        .message-content pre code {
+            background: none;
+            padding: 16px;
+            display: block;
+            font-size: 13.5px;
+            line-height: 1.6;
+        }
+        
+        .message-content blockquote {
+            border-left: 3px solid var(--accent-color);
+            padding: 12px 18px;
+            margin: 16px 0;
+            color: var(--text-secondary);
+            font-style: italic;
+            background: linear-gradient(90deg, rgba(80,80,90,0.04) 0%, transparent 100%);
+            border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+        }
+        
+        /* Tables */
+        .message-content table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 16px 0;
+            font-size: 14px;
+            border-radius: var(--radius-sm);
+            overflow: hidden;
+        }
+        
+        .message-content th,
+        .message-content td {
+            border: 1px solid var(--border-color);
+            padding: 10px 12px;
+            text-align: left;
+            word-wrap: break-word;  /* 防止长文本溢出 */
+            max-width: 100%;       /* 限制最大宽度 */
+        }
+        
+        .message-content th {
+            background: #f0ede8;  /* 温和的表头背景 */
+            font-weight: 600;
+            color: var(--text-primary);
+        }
+        
+        [data-theme="dark"] .message-content th {
+            background: #242119;  /* 深色模式表头 */
+        }
+        
+        .message-content tr:nth-child(even) {
+            background: rgba(0,0,0,0.02);  /* 浅色模式斑马纹 */
+        }
+        
+        [data-theme="dark"] .message-content tr:nth-child(even) {
+            background: rgba(255,255,255,0.03);  /* 深色模式斑马纹 */
+        }
+        
+        /* Math - 公式视觉增强 */
+        .katex-display {
+            margin: 20px 0;
+            overflow: hidden;
+            padding: 16px 20px;
+            background: linear-gradient(135deg, rgba(80,80,90,0.04) 0%, rgba(160,160,170,0.06) 100%);
+            border-radius: var(--radius-md);
+            border-left: 3px solid var(--accent-color);
+        }
+        
+        [data-theme="dark"] .katex-display {
+            background: linear-gradient(135deg, rgba(160,160,170,0.04) 0%, rgba(80,80,90,0.06) 100%);
+            border-left-color: var(--accent-color);
+        }
+        
+        .katex {
+            font-size: 1em;
+        }
+        
+        /* 防止公式撑开页面 */
+        .katex-display .katex {
+            max-width: 100%;
+            display: inline-block;
+        }
+        
+        /* Loading */
+        .loading-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: var(--bg-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000;
+            transition: opacity 0.3s ease;
+        }
+        
+        .loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+        
+        .spinner {
+            width: 40px;
+            height: 40px;
+            border: 2px solid var(--border-color);
+            border-top-color: var(--accent-color);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .loading-text {
+            margin-top: 16px;
+            font-size: 14px;
+            color: var(--text-muted);
+        }
+        
+        /* Empty State */
+        .empty-state {
+            text-align: center;
+            padding: 60px 20px;
+            color: var(--text-muted);
+        }
+        
+        .empty-state-icon {
+            width: 48px;
+            height: 48px;
+            margin: 0 auto 16px;
+            opacity: 0.3;
+            position: relative;
+        }
+        
+        /* Folder icon */
+        .folder-icon {
+            border: 3px solid var(--text-muted);
+            border-radius: 4px;
+            position: relative;
+        }
+        
+        .folder-icon::before {
+            content: '';
+            position: absolute;
+            top: -8px;
+            left: 0;
+            width: 20px;
+            height: 6px;
+            background: var(--text-muted);
+            border-radius: 2px 2px 0 0;
+        }
+        
+        /* Chat icon */
+        .chat-icon {
+            border: 3px solid var(--text-muted);
+            border-radius: 8px;
+            position: relative;
+        }
+        
+        .chat-icon::before {
+            content: '';
+            position: absolute;
+            top: 10px;
+            left: 8px;
+            width: 24px;
+            height: 3px;
+            background: var(--text-muted);
+            box-shadow: 0 8px 0 var(--text-muted);
+        }
+        
+        .chat-icon::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 12px;
+            width: 12px;
+            height: 12px;
+            border-right: 3px solid var(--text-muted);
+            border-bottom: 3px solid var(--text-muted);
+            transform: rotate(45deg);
+            background: var(--bg-primary);
+        }
+        
+        /* Inbox icon */
+        .inbox-icon {
+            border: 3px solid var(--text-muted);
+            border-radius: 4px;
+            position: relative;
+        }
+        
+        .inbox-icon::before {
+            content: '';
+            position: absolute;
+            top: -3px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 12px solid transparent;
+            border-right: 12px solid transparent;
+            border-top: 10px solid var(--text-muted);
+        }
+        
+        /* Scrollbar - 主题化 */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        
+        ::-webkit-scrollbar-track {
+            background: transparent;
+        }
+        
+        ::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #a8a8b2 0%, #a89880 100%);
+            border-radius: 3px;
+            transition: background 0.2s ease;
+        }
+        
+        ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #b5a58a 0%, #9a8a70 100%);
+        }
+        
+        [data-theme="dark"] ::-webkit-scrollbar-thumb {
+            background: linear-gradient(180deg, #4a4438 0%, #3a352c 100%);
+        }
+        
+        [data-theme="dark"] ::-webkit-scrollbar-thumb:hover {
+            background: linear-gradient(180deg, #5a5344 0%, #4a4336 100%);
+        }
+        
+        /* Highlight */
+        .highlight {
+            background: #ffeb3b;
+            padding: 0 2px;
+            border-radius: 2px;
+        }
+        
+        /* Thinking block (DeepSeek) - 思考过程美化 */
+        .thinking-block {
+            background: linear-gradient(135deg, rgba(80,80,90,0.03) 0%, rgba(160,160,170,0.05) 100%);
+            border: 1px solid rgba(80,80,90,0.12);
+            border-left: 3px solid var(--accent-color);
+            border-radius: var(--radius-md);
+            padding: 14px 18px;
+            margin-bottom: 16px;
+            font-size: 14px;
+            color: var(--text-secondary);
+        }
+        
+        .thinking-block summary {
+            font-weight: 600;
+            color: var(--accent-color);
+            cursor: pointer;
+            user-select: none;
+        }
+        
+        .thinking-block summary:hover {
+            color: var(--accent-hover);
+        }
+        
+        /* File Upload */
+        .file-upload {
+            display: none;
+        }
+        
+        .file-label {
+            cursor: pointer;
+        }
+        
+        /* ==================== 移动端响应式设计 ==================== */
+        @media (max-width: 768px) {
+            /* 侧边栏变为抽屉式 */
+            .sidebar {
+                position: fixed;
+                left: -280px;
+                width: 280px;
+                min-width: 280px;
+                height: 100%;
+                z-index: 1000;
+                box-shadow: none;
+                transition: left var(--transition-normal);
+                top: 0;
+            }
+            
+            .sidebar.open {
+                left: 0;
+                box-shadow: 4px 0 20px rgba(0,0,0,0.15);
+            }
+            
+            /* 遮罩层 */
+            .sidebar-overlay {
+                display: none;
+                position: fixed;
+                top: 0;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                background: rgba(0, 0, 0, 0.4);
+                z-index: 999;
+                /* backdrop-filter 移除以优化移动端性能 */
+            }
+            
+            .sidebar-overlay.show {
+                display: block;
+            }
+            
+            /* 移动端菜单按钮 - 汉堡菜单样式 */
+            .sidebar-toggle {
+                position: fixed;
+                left: 12px;
+                top: 12px;
+                right: auto;
+                z-index: 1001;
+                width: 40px;
+                height: 40px;
+                background: var(--bg-secondary);
+                border: 1px solid var(--border-color);
+                border-radius: var(--radius-md);
+                box-shadow: var(--shadow-sm);
+            }
+            
+            .sidebar-toggle::before {
+                display: none;
+            }
+            
+            .sidebar-toggle::after {
+                content: '☰';
+                font-size: 18px;
+                color: var(--text-secondary);
+            }
+            
+            /* 侧边栏打开时按钮显示关闭图标 - 改为JS控制类名 */
+            body.sidebar-open .sidebar-toggle::after {
+                content: '✕';
+            }
+            
+            /* 侧边栏收起状态在移动端隐藏 */
+            .sidebar.collapsed {
+                width: 0;
+                min-width: 0;
+                border: none;
+                overflow: hidden;
+            }
+            
+            /* 主内容区全宽 */
+            .main-content {
+                width: 100%;
+            }
+            
+            /* 头部重新设计 - 更紧凑 */
+            .chat-header {
+                padding: 10px 12px;
+                padding-left: 60px;
+                min-height: 56px;
+            }
+            
+            .chat-header-left {
+                gap: 8px;
+                flex: 1;
+                min-width: 0;
+            }
+            
+            .chat-header-left h2 {
+                font-size: 15px;
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+                max-width: 100%;
+            }
+            
+            .chat-meta {
+                gap: 8px;
+                font-size: 11px;
+                flex-wrap: wrap;
+            }
+            
+            .badge {
+                padding: 2px 8px;
+                font-size: 11px;
+            }
+            
+            .chat-header-actions {
+                gap: 4px;
+                flex-shrink: 0;
+            }
+            
+            .chat-header-actions .btn {
+                padding: 6px 10px;
+                font-size: 12px;
+                white-space: nowrap;
+            }
+            
+            /* 消息区域调整 */
+            .messages-container {
+                padding: 12px;
+            }
+            
+            .message {
+                margin-bottom: 12px;
+            }
+            
+            .message-content-wrapper {
+                max-width: 88%;
+            }
+            
+            .avatar {
+                width: 32px;
+                height: 32px;
+                font-size: 12px;
+                margin: 0 6px;
+            }
+            
+            .message-content {
+                padding: 10px 14px;
+                font-size: 15px;
+                line-height: 1.5;
+            }
+            
+            .message-header {
+                font-size: 11px;
+                margin-bottom: 4px;
+            }
+            
+            /* 搜索框调整 */
+            .search-box {
+                padding: 12px 16px;
+            }
+            
+            .search-box input {
+                padding: 10px 14px 10px 36px;
+                font-size: 15px;
+            }
+            
+            /* 底部浮动操作栏 - 改为底部工具栏 */
+            .mobile-float-actions {
+                display: flex;
+                position: fixed;
+                bottom: 0;
+                left: 0;
+                right: 0;
+                padding: 8px 16px;
+                gap: 12px;
+                z-index: 100;
+                background: var(--bg-secondary);
+                border-top: 1px solid var(--border-color);
+                box-shadow: 0 -2px 10px rgba(0,0,0,0.05);
+                justify-content: flex-end;
+            }
+            
+            .mobile-float-actions .btn {
+                width: auto;
+                height: 36px;
+                border-radius: var(--radius-sm);
+                padding: 0 16px;
+                font-size: 14px;
+                box-shadow: none;
+                background: var(--bg-hover);
+                color: var(--text-secondary);
+                border: 1px solid var(--border-color);
+                gap: 6px;
+            }
+            
+            .mobile-float-actions .btn::before {
+                font-size: 12px;
+            }
+            
+            .mobile-float-actions .btn:first-child::before {
+                content: '↑';
+            }
+            
+            .mobile-float-actions .btn:last-child::before {
+                content: '↓';
+            }
+            
+            /* 消息容器底部留白，避免被浮动栏遮挡 */
+            .messages-container {
+                padding-bottom: 60px;
+            }
+            
+            /* 代码块调整 */
+            pre {
+                padding: 12px;
+                font-size: 13px;
+            }
+            
+            /* 表格横向滚动 */
+            .message-content table {
+                display: block;
+                overflow-x: auto;
+                white-space: nowrap;
+            }
+            
+            /* 图片自适应 */
+            .message-content img {
+                max-width: 100%;
+                height: auto;
+            }
+        }
+        
+        /* 小屏幕手机额外优化 */
+        @media (max-width: 480px) {
+            .chat-header {
+                padding-left: 56px;
+            }
+            
+            .chat-header-left h2 {
+                font-size: 14px;
+            }
+            
+            .chat-header-actions .btn {
+                padding: 5px 8px;
+                font-size: 11px;
+            }
+            
+            /* 小屏幕下简化加载按钮文字 */
+            .chat-header-actions .file-label {
+                font-size: 11px;
+                padding: 5px 8px;
+            }
+            
+            .message-content-wrapper {
+                max-width: 90%;
+            }
+            
+            .avatar {
+                width: 28px;
+                height: 28px;
+                font-size: 11px;
+                margin: 0 4px;
+            }
+            
+            .message-content {
+                padding: 8px 12px;
+                font-size: 14px;
+            }
+            
+            /* 更紧凑的底部栏 */
+            .mobile-float-actions {
+                padding: 6px 12px;
+                gap: 8px;
+            }
+            
+            .mobile-float-actions .btn {
+                height: 32px;
+                padding: 0 12px;
+                font-size: 13px;
+            }
+        }
+        
+        /* 桌面端隐藏移动端元素 */
+        .mobile-float-actions {
+            display: none;
+        }
+        
+        .sidebar-overlay {
+            display: none;
+        }
+        
+        /* 桌面端侧边栏按钮样式 - 确保箭头显示 */
+        @media (min-width: 769px) {
+            .sidebar-toggle::after {
+                display: none;
+            }
+            
+            .sidebar-toggle::before {
+                display: block !important;
+            }
+        }
+        
+        /* ==================== PC端悬浮笔记窗 ==================== */
+        .floating-note-widget {
+            position: fixed;
+            right: 20px;
+            bottom: 20px;
+            width: 280px;
+            background: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-md);
+            box-shadow: var(--shadow-lg);
+            z-index: 500;
+            overflow: hidden;
+            transition: transform var(--transition-fast), opacity var(--transition-fast);
+            contain: layout style paint;
+            display: flex;
+            flex-direction: column;
+            max-height: 80vh;
+        }
+        
+        .floating-note-widget.collapsed {
+            transform: translateY(calc(100% - 40px));
+        }
+        
+        .floating-note-widget.dragging {
+            transition: none;
+            cursor: grabbing;
+        }
+        
+        .note-widget-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 10px 14px;
+            background: var(--accent-color);
+            color: white;
+            cursor: grab;
+            user-select: none;
+        }
+        
+        .note-widget-header:active {
+            cursor: grabbing;
+        }
+        
+        .note-widget-title {
+            font-size: 13px;
+            font-weight: 600;
+        }
+        
+        .note-widget-toggle {
+            width: 24px;
+            height: 24px;
+            border: none;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border-radius: var(--radius-sm);
+            cursor: pointer;
+            font-size: 16px;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: background var(--transition-fast);
+        }
+        
+        .note-widget-toggle:hover {
+            background: rgba(255,255,255,0.3);
+        }
+        
+        .note-widget-body {
+            padding: 12px;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .note-widget-body textarea {
+            width: 100%;
+            min-height: 120px;
+            max-height: 400px;
+            padding: 10px;
+            border: 1px solid var(--border-color);
+            border-radius: var(--radius-sm);
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            font-size: 14px;
+            line-height: 1.5;
+            resize: vertical;
+            font-family: inherit;
+            box-sizing: border-box;
+            flex: 1;
+        }
+        
+        .note-widget-body textarea:focus {
+            outline: none;
+            border-color: var(--accent-color);
+        }
+        
+        .note-widget-actions {
+            display: flex;
+            gap: 8px;
+            margin-top: 10px;
+            justify-content: flex-end;
+        }
+        
+        .note-widget-actions .btn-sm {
+            padding: 6px 12px;
+            font-size: 12px;
+        }
+        
+        /* 移动端隐藏悬浮窗 */
+        @media (max-width: 768px) {
+            .floating-note-widget {
+                display: none;
+            }
+        }
+    </style>
+</head>
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="spinner"></div>
+        <div class="loading-text">加载中...</div>
+    </div>
+    
+    <div class="app-container" id="appContainer" style="opacity: 0;">
+        <!-- 遮罩层 - 移到app-container内部 -->
+        <div class="sidebar-overlay" id="sidebarOverlay" onclick="closeSidebar()"></div>
+        
+        <!-- Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-toggle" onclick="toggleSidebar()" title="折叠/展开侧边栏"></div>
+            
+            <div class="sidebar-header">
+                <h1>AI Chat Viewer</h1>
+                <p>通用对话查看器</p>
+            </div>
+            
+            <div class="search-box">
+                <div class="search-icon"></div>
+                <input type="text" id="searchInput" placeholder="搜索对话内容...">
+            </div>
+            
+            <div class="search-stats" id="searchStats"></div>
+            
+            <div class="toc-container" id="tocContainer">
+                <div class="toc-title">对话列表</div>
+                <div id="tocList">
+                    <div class="empty-state">
+                        <div class="empty-state-icon folder-icon"></div>
+                        <p>点击右上角加载文件</p>
+                    </div>
+                </div>
+            </div>
+        </aside>
+        
+        <!-- Main Content -->
+        <main class="main-content">
+            <header class="chat-header">
+                <div class="chat-header-left">
+                    <h2 id="chatTitle">未加载对话</h2>
+                    <div class="chat-meta" id="chatMeta" style="display: none;">
+                        <span class="badge" id="msgCount">0 条消息</span>
+                        <span class="badge badge-model" id="modelBadge" style="display: none;"></span>
+                        <span id="chatDate"></span>
+                    </div>
+                </div>
+                <div class="chat-header-actions">
+                    <input type="file" id="fileInput" class="file-upload" accept=".json,.md,.markdown,.txt,application/json,text/plain,text/markdown">
+                    <label for="fileInput" class="btn btn-primary file-label">
+                        [+] 加载文件
+                    </label>
+                    <button class="btn" onclick="scrollToTop()" title="回到顶部">[↑]</button>
+                    <button class="btn" onclick="scrollToBottom()" title="回到底部">[↓]</button>
+                </div>
+            </header>
+            
+            <div class="messages-container" id="messagesContainer">
+                <div class="empty-state">
+                    <div class="empty-state-icon chat-icon"></div>
+                    <p>请加载文件查看内容</p>
+                    <p style="font-size: 13px; margin-top: 8px;">支持 JSON / Markdown / TXT 格式</p>
+                </div>
+            </div>
+        </main>
+    </div>
+    
+    <!-- 移动端浮动操作按钮 -->
+    <div class="mobile-float-actions" id="mobileFloatActions">
+        <button class="btn" onclick="scrollToTop()" title="回到顶部">↑</button>
+        <button class="btn" onclick="scrollToBottom()" title="回到底部">↓</button>
+    </div>
+    
+    <!-- PC端悬浮笔记窗 -->
+    <div class="floating-note-widget" id="floatingNoteWidget">
+        <div class="note-widget-header" id="noteWidgetHeader">
+            <span class="note-widget-title">快速笔记</span>
+            <button class="note-widget-toggle" id="noteWidgetToggle" title="收起/展开">−</button>
+        </div>
+        <div class="note-widget-body">
+            <textarea id="noteWidgetTextarea" placeholder="随时记录想法..."></textarea>
+            <div class="note-widget-actions">
+                <button class="btn btn-sm" onclick="clearNoteWidget()">清空</button>
+                <button class="btn btn-primary btn-sm" onclick="copyNoteWidget(event)">复制</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Global state
+        let chatData = null;
+        let messages = [];
+        let currentSearchIndex = -1;
+        let searchResults = [];
+        
+        // Safe localStorage wrapper
+        const safeStorage = {
+            get: (key, defaultValue = null) => {
+                try {
+                    return localStorage.getItem(key) ?? defaultValue;
+                } catch (e) {
+                    console.warn('localStorage get error:', e);
+                    return defaultValue;
+                }
+            },
+            set: (key, value) => {
+                try {
+                    localStorage.setItem(key, value);
+                } catch (e) {
+                    console.warn('localStorage set error:', e);
+                }
+            },
+            remove: (key) => {
+                try {
+                    localStorage.removeItem(key);
+                } catch (e) {
+                    console.warn('localStorage remove error:', e);
+                }
+            }
+        };
+        
+        // Initialize
+        document.addEventListener('DOMContentLoaded', () => {
+            setupFileUpload();
+            setupSearch();
+            restoreSidebarState();
+            
+            // Try to load default file
+            loadDefaultFile();
+        });
+        
+        // Load default file
+        async function loadDefaultFile() {
+            try {
+                const response = await fetch('chat-export-1774002175419.json');
+                if (!response.ok) {
+                    // 默认文件不存在，静默处理
+                    hideLoading();
+                    return;
+                }
+                const data = await response.json();
+                processChatData(data);
+            } catch (e) {
+                // 默认文件不存在或加载失败，静默处理
+                hideLoading();
+            }
+        }
+        
+        // 上传 API 配置
+        const UPLOAD_API_URL = 'upload.php';
+
+        // Setup file upload
+        function setupFileUpload() {
+            const fileInput = document.getElementById('fileInput');
+            fileInput.addEventListener('change', async (e) => {
+                const file = e.target.files[0];
+                if (!file) return;
+
+                // 重置 input，允许再次选择同一文件
+                fileInput.value = '';
+
+                showLoading();
+
+                try {
+                    // 使用 FileReader 读取文件，兼容性更好
+                    const text = await new Promise((resolve, reject) => {
+                        const reader = new FileReader();
+                        reader.onload = () => resolve(reader.result);
+                        reader.onerror = () => reject(new Error('文件读取失败'));
+                        reader.onabort = () => reject(new Error('文件读取被中断'));
+                        reader.readAsText(file);
+                    });
+                    const fileName = file.name.toLowerCase();
+
+                    // 检查是否是 MD/TXT 文件，询问是否使用专门排版
+                    if (fileName.endsWith('.md') || fileName.endsWith('.markdown') || fileName.endsWith('.txt')) {
+                        const useDocViewer = confirm('检测到 Markdown/TXT 文件。\n\n是否使用专门的文档排版模式查看？\n\n- 选择"确定"：使用文档排版（推荐长文档）\n- 选择"取消"：使用对话格式查看');
+                        
+                        if (useDocViewer) {
+                            // 静默上传并跳转到文档查看器
+                            await silentUploadAndRedirect(text, file.name, fileName.endsWith('.md') || fileName.endsWith('.markdown') ? 'md' : 'txt');
+                            return;
+                        }
+                        // 用户取消，使用对话格式
+                        processMarkdownFile(text, file.name);
+                    } else if (fileName === 'conversations.json') {
+                        // Process DeepSeek format
+                        const data = JSON.parse(text);
+                        processDeepSeekData(data);
+                    } else {
+                        // Process JSON file
+                        const data = JSON.parse(text);
+                        processChatData(data);
+                    }
+                } catch (error) {
+                    alert('加载失败: ' + error.message);
+                    hideLoading();
+                }
+            });
+        }
+
+        // 静默上传文件并跳转到文档查看器
+        async function silentUploadAndRedirect(content, fileName, fileType) {
+            try {
+                const response = await fetch(UPLOAD_API_URL + '?action=upload', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        content: content,
+                        fileName: fileName,
+                        fileType: fileType
+                    })
+                });
+
+                const data = await response.json();
+
+                if (data.success && data.fileId) {
+                    // 跳转到文档查看器
+                    const viewerUrl = 'md-viewer.html?f=' + encodeURIComponent(data.fileId);
+                    window.location.href = viewerUrl;
+                } else {
+                    alert('上传失败：' + (data.error || '未知错误'));
+                    hideLoading();
+                }
+            } catch (error) {
+                console.error('Upload error:', error);
+                alert('上传失败，请检查网络连接');
+                hideLoading();
+            }
+        }
+        
+        // Process DeepSeek conversations.json format
+        function processDeepSeekData(data) {
+            if (!Array.isArray(data) || data.length === 0) {
+                alert('无效的 DeepSeek 导出文件');
+                hideLoading();
+                return;
+            }
+            
+            // Store conversations for DeepSeek format
+            chatData = {
+                type: 'deepseek',
+                title: `DeepSeek 导出 (${data.length} 个对话)`,
+                conversations: data
+            };
+            
+            // Don't extract messages yet - render conversation list in TOC
+            messages = []; // Will be populated when a conversation is selected
+            
+            renderDeepSeekTOC();
+            renderMessages();
+            updateHeader();
+            
+            hideLoading();
+        }
+        
+        // Render DeepSeek conversation list in TOC
+        function renderDeepSeekTOC() {
+            const tocList = document.getElementById('tocList');
+            
+            if (!chatData.conversations || chatData.conversations.length === 0) {
+                tocList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon inbox-icon"></div>
+                        <p>暂无对话</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            
+            chatData.conversations.forEach((conv, index) => {
+                const title = conv.title || `对话 ${index + 1}`;
+                const date = conv.inserted_at ? new Date(conv.inserted_at).toLocaleDateString('zh-CN') : '';
+                const msgCount = countDeepSeekMessages(conv);
+                
+                html += `
+                    <div class="toc-item" data-conv-index="${index}" onclick="loadDeepSeekConversation(${index})">
+                        <div class="icon">${index + 1}</div>
+                        <div class="content">
+                            <div class="title">${escapeHtml(title)}</div>
+                            <div class="preview">${msgCount} 条消息</div>
+                            ${date ? `<div class="time">${date}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+            
+            tocList.innerHTML = html;
+        }
+        
+        // Count messages in DeepSeek conversation
+        function countDeepSeekMessages(conv) {
+            const mapping = conv.mapping || {};
+            let count = 0;
+            Object.values(mapping).forEach(node => {
+                if (node.message && Array.isArray(node.message.fragments)) {
+                    count++;
+                }
+            });
+            return count;
+        }
+        
+        // Load specific DeepSeek conversation
+        function loadDeepSeekConversation(convIndex) {
+            const conv = chatData.conversations[convIndex];
+            if (!conv) return;
+            
+            messages = extractDeepSeekConversationMessages(conv);
+            
+            // Update title
+            document.getElementById('chatTitle').textContent = conv.title || `对话 ${convIndex + 1}`;
+            
+            // Update message count
+            document.getElementById('msgCount').textContent = `${messages.length} 条消息`;
+            
+            // Update model badge
+            const modelBadge = document.getElementById('modelBadge');
+            const model = extractDeepSeekModel(conv);
+            if (model) {
+                modelBadge.textContent = formatModelName(model);
+                modelBadge.style.display = 'inline-block';
+            } else {
+                modelBadge.style.display = 'none';
+            }
+            
+            // Render messages
+            renderMessages();
+            
+            // Update active state in TOC
+            document.querySelectorAll('.toc-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            const activeItem = document.querySelector(`.toc-item[data-conv-index="${convIndex}"]`);
+            if (activeItem) {
+                activeItem.classList.add('active');
+            }
+            
+            // Render math - 使用 requestAnimationFrame 优化性能
+            // renderMessages 已经在内部调用了 restoreLaTeX 和 renderMath
+            
+            // 移动端：加载对话后关闭侧边栏
+            if (window.innerWidth <= 768) {
+                closeSidebar();
+            }
+        }
+        
+        // Extract messages from a single DeepSeek conversation
+        function extractDeepSeekConversationMessages(conv) {
+            const msgs = [];
+            const mapping = conv.mapping || {};
+            
+            // Build node map
+            const nodeMap = new Map();
+            
+            Object.entries(mapping).forEach(([id, node]) => {
+                if (node.message && Array.isArray(node.message.fragments)) {
+                    const fragments = node.message.fragments;
+                    const requestFrag = fragments.find(f => f.type === 'REQUEST');
+                    const responseFrag = fragments.find(f => f.type === 'RESPONSE');
+                    const thinkFrag = fragments.find(f => f.type === 'THINK');
+                    
+                    let content = '';
+                    
+                    // Add thinking content if exists
+                    if (thinkFrag && thinkFrag.content) {
+                        content += '<details class="thinking-block"><summary>思考过程</summary>\n\n' + thinkFrag.content + '\n</details>\n\n';
+                    }
+                    
+                    // Add response content
+                    if (responseFrag && responseFrag.content) {
+                        content += responseFrag.content;
+                    } else if (requestFrag && requestFrag.content) {
+                        content += requestFrag.content;
+                    }
+                    
+                    if (content) {
+                        nodeMap.set(id, {
+                            id: id,
+                            role: requestFrag ? 'user' : 'assistant',
+                            content: content,
+                            timestamp: node.message.inserted_at ? new Date(node.message.inserted_at).getTime() / 1000 : null,
+                            model: node.message.model
+                        });
+                    }
+                }
+            });
+            
+            // Traverse tree from root
+            const visited = new Set();
+            const queue = ['root'];
+            
+            while (queue.length > 0) {
+                const nodeId = queue.shift();
+                
+                if (visited.has(nodeId)) continue;
+                visited.add(nodeId);
+                
+                const node = mapping[nodeId];
+                if (!node) continue;
+                
+                if (nodeMap.has(nodeId)) {
+                    msgs.push(nodeMap.get(nodeId));
+                }
+                
+                if (node.children) {
+                    queue.push(...node.children);
+                }
+            }
+            
+            // Sort by timestamp
+            msgs.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+            
+            return msgs;
+        }
+        
+        // Extract model from DeepSeek conversation
+        function extractDeepSeekModel(conv) {
+            const mapping = conv.mapping || {};
+            for (const node of Object.values(mapping)) {
+                if (node.message && node.message.model) {
+                    return node.message.model;
+                }
+            }
+            return null;
+        }
+        
+        // Escape HTML
+        function escapeHtml(text) {
+            if (typeof text !== 'string') return '';
+            const map = {
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#039;'
+            };
+            return text.replace(/[&<>"']/g, m => map[m]);
+        }
+        
+        // Process Markdown file
+        function processMarkdownFile(content, fileName) {
+            chatData = { title: fileName.replace(/\.[^/.]+$/, '') };
+            
+            // Split content by common separators (## headers, ---, etc.)
+            // Try to detect Q&A patterns or just split into sections
+            const sections = parseMarkdownContent(content);
+            
+            messages = sections.map((section, index) => ({
+                id: `md-${index}`,
+                role: section.role || 'assistant',
+                content: section.content,
+                timestamp: null
+            }));
+            
+            renderTOC();
+            renderMessages();
+            updateHeader();
+            
+            hideLoading();
+            // renderMessages 已经在内部调用了 restoreLaTeX 和 renderMath
+        }
+        
+        // Parse Markdown content into sections
+        function parseMarkdownContent(content) {
+            const sections = [];
+            
+            // Try to detect Q&A pattern (Q: / A: or 问：/答： or similar)
+            const qaPatterns = [
+                /^[Q问][：:]\s*(.+?)(?=^[A答][：:]|\n^[Q问][：:]|$)/ms,
+                /^[A答][：:]\s*(.+?)(?=^[Q问][：:]|\n^[A答][：:]|$)/ms
+            ];
+            
+            // Check if content has Q&A pattern
+            const hasQA = /^[Q问][：:]/m.test(content) || /^[A答][：:]/m.test(content);
+            
+            if (hasQA) {
+                // Parse as Q&A
+                const lines = content.split('\n');
+                let currentSection = null;
+                
+                lines.forEach(line => {
+                    const qMatch = line.match(/^[Q问][：:]\s*/);
+                    const aMatch = line.match(/^[A答][：:]\s*/);
+                    
+                    if (qMatch) {
+                        if (currentSection) {
+                            sections.push(currentSection);
+                        }
+                        currentSection = {
+                            role: 'user',
+                            content: line.replace(/^[Q问][：:]\s*/, '')
+                        };
+                    } else if (aMatch) {
+                        if (currentSection) {
+                            sections.push(currentSection);
+                        }
+                        currentSection = {
+                            role: 'assistant',
+                            content: line.replace(/^[A答][：:]\s*/, '')
+                        };
+                    } else if (currentSection) {
+                        currentSection.content += '\n' + line;
+                    }
+                });
+                
+                if (currentSection) {
+                    sections.push(currentSection);
+                }
+            } else {
+                // Split by headers (##)
+                const headerPattern = /^(#{1,6}\s+.+)$/m;
+                const parts = content.split(headerPattern);
+                
+                if (parts.length > 1) {
+                    for (let i = 1; i < parts.length; i += 2) {
+                        const title = parts[i];
+                        const body = parts[i + 1] || '';
+                        sections.push({
+                            role: 'assistant',
+                            content: title + '\n' + body.trim()
+                        });
+                    }
+                } else {
+                    // No headers, treat as single section
+                    sections.push({
+                        role: 'assistant',
+                        content: content
+                    });
+                }
+            }
+            
+            return sections.length > 0 ? sections : [{ role: 'assistant', content: content }];
+        }
+        
+        // Process chat data
+        function processChatData(data) {
+            chatData = data;
+            messages = extractMessages(data);
+            
+            renderTOC();
+            renderMessages();
+            updateHeader();
+            
+            hideLoading();
+            
+            // Render math after messages are rendered
+            // renderMessages 已经在内部调用了 restoreLaTeX 和 renderMath
+        }
+        
+        // Extract messages from various formats
+        function extractMessages(data) {
+            const msgs = [];
+            
+            // Helper function to extract messages from a chat object with tree structure
+            function extractFromChat(chat) {
+                if (!chat?.chat?.history?.messages) return;
+                
+                const messagesMap = chat.chat.history.messages;
+                const rootMessages = [];
+                
+                // Find root messages (messages without parentId)
+                Object.values(messagesMap).forEach(msg => {
+                    if (!msg.parentId) {
+                        rootMessages.push(msg);
+                    }
+                });
+                
+                // Build conversation chain by following childrenIds
+                function buildChain(msgId) {
+                    const msg = messagesMap[msgId];
+                    if (!msg) return;
+                    
+                    msgs.push(normalizeMessage(msg));
+                    
+                    // Follow children
+                    if (msg.childrenIds && msg.childrenIds.length > 0) {
+                        // 只选择第一个子消息（主对话线）
+                        const firstChild = msg.childrenIds[0];
+                        buildChain(firstChild);
+                    }
+                }
+                
+                // Start from each root message
+                rootMessages.forEach(root => buildChain(root.id));
+            }
+            
+            // Handle array format
+            if (Array.isArray(data)) {
+                data.forEach(chat => {
+                    if (chat.chat?.history?.messages) {
+                        extractFromChat(chat);
+                    } else if (chat.chat?.history?.messages) {
+                        // Fallback: extract all messages without tree structure
+                        Object.values(chat.chat.history.messages).forEach(msg => {
+                            msgs.push(normalizeMessage(msg));
+                        });
+                    }
+                });
+            }
+            // Handle single object format
+            else if (data.chat?.history?.messages) {
+                extractFromChat(data);
+                // Fallback if no tree structure
+                if (msgs.length === 0) {
+                    Object.values(data.chat.history.messages).forEach(msg => {
+                        msgs.push(normalizeMessage(msg));
+                    });
+                }
+            }
+            // Handle messages array directly
+            else if (data.messages) {
+                data.messages.forEach(msg => {
+                    msgs.push(normalizeMessage(msg));
+                });
+            }
+            
+            // Sort by timestamp if available
+            if (msgs.length > 0 && msgs.some(m => m.timestamp)) {
+                msgs.sort((a, b) => (a.timestamp || 0) - (b.timestamp || 0));
+            }
+            
+            return msgs;
+        }
+        
+        // Normalize message format
+        function normalizeMessage(msg) {
+            // 处理通义千问的 content_list 格式
+            let content = extractContent(msg);
+            
+            // 如果没有内容但有 reasoning_content，使用 reasoning_content
+            if (!content && msg.reasoning_content) {
+                content = msg.reasoning_content;
+            }
+            
+            return {
+                id: msg.id || Math.random().toString(),
+                role: msg.role || 'assistant',
+                content: content,
+                timestamp: msg.timestamp,
+                files: msg.files || [],
+                model: extractModel(msg),
+                // 保留原始消息的额外字段（用于调试）
+                _original: msg
+            };
+        }
+        
+        // Extract model info from message
+        function extractModel(msg) {
+            // Try different model field names
+            if (msg.model) return msg.model;
+            if (msg.modelName) return msg.modelName;
+            if (msg.models && Array.isArray(msg.models) && msg.models.length > 0) {
+                return msg.models[0];
+            }
+            // 通义千问格式：从 feature_config 或 model 字段获取
+            if (msg.feature_config) {
+                return msg.model || msg.modelName || null;
+            }
+            return null;
+        }
+        
+        // Extract content from message (handle content_list and reasoning_content)
+        function extractContent(msg) {
+            let content = msg.content || '';
+            
+            // Handle content_list format (通义千问格式)
+            if (msg.content_list && msg.content_list.length > 0) {
+                // 优先获取 answer 阶段的内容
+                const answer = msg.content_list.find(c => c.phase === 'answer' && c.content);
+                if (answer && answer.content) {
+                    content = answer.content;
+                    console.log('extractContent: 从 content_list[answer] 提取内容，长度:', content.length);
+                } else {
+                    // 否则合并所有有 content 的项
+                    content = msg.content_list
+                        .filter(c => c.content && c.phase !== 'thinking_summary')
+                        .map(c => c.content)
+                        .join('\n');
+                    console.log('extractContent: 从 content_list 合并内容，长度:', content.length);
+                }
+            }
+            
+            // 如果有 reasoning_content（思考过程），可以选择性保留或忽略
+            // 目前忽略 thinking_summary 阶段的内容，只保留实际回答
+            if (msg.reasoning_content && !content) {
+                content = msg.reasoning_content;
+                console.log('extractContent: 从 reasoning_content 提取内容，长度:', content.length);
+            }
+            
+            console.log('extractContent: 最终内容长度:', content.length);
+            console.log('extractContent: 前 200 字符:', content.substring(0, 200));
+            
+            return content;
+        }
+        
+        // Render TOC
+        function renderTOC() {
+            const tocList = document.getElementById('tocList');
+            
+            if (messages.length === 0) {
+                tocList.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon inbox-icon"></div>
+                        <p>暂无消息</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            let html = '';
+            
+            messages.forEach((msg, index) => {
+                const time = msg.timestamp ? new Date(msg.timestamp * 1000).toLocaleString('zh-CN', {
+                    month: 'short',
+                    day: 'numeric',
+                    hour: '2-digit',
+                    minute: '2-digit'
+                }) : '';
+                
+                const preview = msg.content.replace(/[#*`|\[\]]/g, '').substring(0, 50) + '...';
+                const isUser = msg.role === 'user';
+                
+                html += `
+                    <div class="toc-item" data-index="${index}" onclick="scrollToMessage(${index})">
+                        <div class="icon">${isUser ? 'U' : 'A'}</div>
+                        <div class="content">
+                            <div class="title">${isUser ? '用户' : 'AI'}</div>
+                            <div class="preview">${preview}</div>
+                            ${time ? `<div class="time">${time}</div>` : ''}
+                        </div>
+                    </div>
+                `;
+            });
+            
+            tocList.innerHTML = html;
+        }
+        
+        // Wait for marked to be available
+        function waitForMarked(callback, maxAttempts = 50) {
+            let attempts = 0;
+            const check = () => {
+                attempts++;
+                if (typeof marked !== 'undefined') {
+                    callback();
+                } else if (attempts < maxAttempts) {
+                    setTimeout(check, 100);
+                } else {
+                    console.error('marked.js failed to load after maximum attempts');
+                    alert('Markdown 解析库加载失败，请刷新页面重试');
+                }
+            };
+            check();
+        }
+        
+        // ==================== 企业级渲染引擎 ====================
+        const RENDER_CONFIG = {
+            batchSize: 10,             // 每批消息数（小批量=更流畅）
+            batchDelay: 50,            // 批次间延迟(ms) — 给浏览器喘息时间
+            maxCachedMessages: 80,     // 最大保留DOM的消息数（超出则卸载）
+            unloadMargin: 800,         // 视口外多少px开始卸载
+            preloadMargin: 400,        // 视口内提前多少px预加载
+        };
+        
+        let isRendering = false;
+        let unloadedMessages = new Map();    // index → html缓存
+        let virtualObserver = null;          // IntersectionObserver实例
+        let renderStartTime = 0;
+        let totalBatches = 0;
+        let completedBatches = 0;
+
+        // Render messages (入口)
+        function renderMessages() {
+            const container = document.getElementById('messagesContainer');
+            
+            if (messages.length === 0) {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon chat-icon"></div>
+                        <p>暂无消息</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            if (typeof marked === 'undefined') {
+                container.innerHTML = `
+                    <div class="empty-state">
+                        <div class="empty-state-icon chat-icon"></div>
+                        <p>正在加载 Markdown 解析库...</p>
+                    </div>
+                `;
+                waitForMarked(() => renderMessages());
+                return;
+            }
+            
+            // 清理旧状态
+            if (virtualObserver) {
+                virtualObserver.disconnect();
+                virtualObserver = null;
+            }
+            unloadedMessages.clear();
+            
+            // 显示渲染进度
+            showRenderProgress(0, messages.length);
+            
+            // 判断渲染模式
+            const needsBatchRender = messages.length > 30;
+            
+            // 关键修复：先清空容器！
+            container.innerHTML = '';
+            
+            if (needsBatchRender) {
+                isRendering = true;
+                renderStartTime = performance.now();
+                totalBatches = Math.ceil(messages.length / RENDER_CONFIG.batchSize);
+                completedBatches = 0;
+                renderBatch(container, 0);
+            } else {
+                // 小文件全量渲染
+                renderAllAtOnce(container);
+            }
+        }
+
+        // 全量渲染（小文件）
+        function renderAllAtOnce(container) {
+            let html = '';
+            messages.forEach((msg, index) => {
+                html += buildMessageHTML(msg, index);
+            });
+            container.innerHTML = html;
+            
+            // 后处理：LaTeX还原 + 代码高亮
+            postProcessBatch(container, 0, messages.length);
+            
+            // 公式渲染（带等待机制）
+            const doMath = () => {
+                try {
+                    renderMathInElement(container, {
+                        delimiters: [
+                            {left: '$$', right: '$$', display: true},
+                            {left: '$', right: '$', display: false},
+                            {left: '\\[', right: '\\]', display: true},
+                            {left: '\\(', right: '\\)', display: false}
+                        ],
+                        throwOnError: false
+                    });
+                } catch(e) {
+                    console.warn('[KaTeX] 全量渲染异常:', e.message);
+                }
+                hideRenderProgress();
+            };
+            
+            if (typeof renderMathInElement !== 'undefined') {
+                requestAnimationFrame(doMath);
+            } else {
+                waitForKatex(() => requestAnimationFrame(doMath));
+                hideRenderProgress();
+            }
+        }
+
+        // 构建单条消息HTML
+        function buildMessageHTML(msg, index) {
+            const time = msg.timestamp ? new Date(msg.timestamp * 1000).toLocaleString('zh-CN') : '';
+            const avatar = msg.role === 'user' ? 'U' : 'A';
+            const roleName = msg.role === 'user' ? '用户' : 'AI';
+            
+            let content = extractContent(msg);
+            content = protectLaTeX(content);
+            const renderedContent = marked.parse(content);
+            
+            return `
+                <div class="message ${msg.role}" id="message-${index}" data-index="${index}" style="contain: layout style paint;">
+                    <div class="avatar">${avatar}</div>
+                    <div class="message-content-wrapper">
+                        <div class="message-header">
+                            <span>${roleName}</span>
+                            <span>${time}</span>
+                        </div>
+                        <div class="message-content">${renderedContent}</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        // 分批渲染核心引擎
+        function renderBatch(container, startIndex) {
+            const endIndex = Math.min(startIndex + RENDER_CONFIG.batchSize, messages.length);
+            const batch = messages.slice(startIndex, endIndex);
+            
+            // 构建当前批次HTML
+            let html = '';
+            batch.forEach((msg, idx) => {
+                html += buildMessageHTML(msg, startIndex + idx);
+            });
+            
+            // 使用DocumentFragment批量插入
+            const tempDiv = document.createElement('div');
+            tempDiv.innerHTML = html;
+            const fragment = document.createDocumentFragment();
+            while (tempDiv.firstChild) {
+                fragment.appendChild(tempDiv.firstChild);
+            }
+            container.appendChild(fragment);
+            
+            // 更新进度
+            completedBatches++;
+            updateRenderProgress(endIndex, messages.length, completedBatches, totalBatches);
+            
+            // 当前批次后处理（LaTeX还原 + 代码高亮）
+            requestAnimationFrame(() => {
+                postProcessBatch(container, startIndex, endIndex);
+                
+                // 公式渲染只针对当前批次（关键优化！）
+                requestAnimationFrame(() => {
+                    renderMathForBatch(container, startIndex, endIndex);
+                    
+                    // 判断是否继续
+                    if (endIndex < messages.length) {
+                        // 使用requestIdleCallback让浏览器空闲时处理
+                        const scheduleNext = window.requestIdleCallback || setTimeout;
+                        const timeoutId = scheduleNext(() => {
+                            renderBatch(container, endIndex);
+                        }, { timeout: RENDER_CONFIG.batchDelay });
+                        
+                        // 兼容setTimeout模式
+                        if (!window.requestIdleCallback) {
+                            clearTimeout(timeoutId); // 已被schedule执行
+                        }
+                    } else {
+                        // 全部完成
+                        isRendering = false;
+                        const elapsed = performance.now() - renderStartTime;
+                        console.log(`[渲染完成] ${messages.length}条消息, ${totalBatches}批次, ${elapsed.toFixed(0)}ms`);
+                        hideRenderProgress();
+                        updateHeader();
+                        
+                        // 最终安全网：全局公式扫描（兜底任何遗漏）
+                        waitForKatex(() => {
+                            try {
+                                renderMathInElement(container, {
+                                    delimiters: [
+                                        {left: '$$', right: '$$', display: true},
+                                        {left: '$', right: '$', display: false},
+                                        {left: '\\[', right: '\\]', display: true},
+                                        {left: '\\(', right: '\\)', display: false}
+                                    ],
+                                    throwOnError: false
+                                });
+                                console.log('[KaTeX] 最终安全网扫描完成');
+                            } catch(e) {
+                                console.warn('[KaTeX] 安全网异常:', e.message);
+                            }
+                        });
+                        
+                        // 启动虚拟化卸载
+                        setupVirtualUnloading(container);
+                    }
+                });
+            });
+        }
+
+        // 批次后处理（LaTeX + 代码高亮）
+        function postProcessBatch(container, startIndex, endIndex) {
+            const selector = `.message:nth-child(n+${startIndex + 1}):nth-child(-n+${endIndex})`;
+            const newElements = container.querySelectorAll(selector);
+            
+            newElements.forEach(el => {
+                const contentEl = el.querySelector('.message-content');
+                if (contentEl) {
+                    restoreLaTeXForElement(contentEl);
+                    highlightCodeBlocks(contentEl);
+                }
+            });
+        }
+
+        // 等待KaTeX加载完成（与waitForMarked对称）
+        let katexReady = typeof renderMathInElement !== 'undefined';
+        let katexWaiters = [];
+        window.addEventListener('load', () => { katexReady = true; katexWaiters.forEach(fn => fn()); katexWaiters = []; });
+        
+        function waitForKatex(callback, maxAttempts = 30) {
+            if (typeof renderMathInElement !== 'undefined') { callback(); return; }
+            if (katexReady) { callback(); return; }
+            katexWaiters.push(callback);
+            // 超时兜底：轮询检查
+            let attempts = 0;
+            const poll = () => {
+                attempts++;
+                if (typeof renderMathInElement !== 'undefined') { callback(); return; }
+                if (attempts < maxAttempts) { setTimeout(poll, 150); }
+                else { console.warn('[KaTeX] 加载超时，公式可能无法渲染'); }
+            };
+            setTimeout(poll, 200);
+        }
+
+        // 对当前批次渲染公式（带等待机制）
+        function renderMathForBatch(container, startIndex, endIndex) {
+            const selector = `.message:nth-child(n+${startIndex + 1}):nth-child(-n+${endIndex}) .message-content`;
+            const targets = container.querySelectorAll(selector);
+            
+            if (!targets.length) return;
+            
+            const doRender = () => {
+                targets.forEach(el => {
+                    try {
+                        renderMathInElement(el, {
+                            delimiters: [
+                                {left: '$$', right: '$$', display: true},
+                                {left: '$', right: '$', display: false},
+                                {left: '\\[', right: '\\]', display: true},
+                                {left: '\\(', right: '\\)', display: false}
+                            ],
+                            throwOnError: false
+                        });
+                    } catch(e) {
+                        console.warn('[KaTeX] 单条渲染异常:', e.message);
+                    }
+                });
+            };
+            
+            if (typeof renderMathInElement !== 'undefined') {
+                doRender();
+            } else {
+                waitForKatex(doRender);
+            }
+        }
+
+        // ==================== 渲染进度指示器 ====================
+        function showRenderProgress(current, total) {
+            let bar = document.getElementById('renderProgressBar');
+            if (!bar) {
+                bar = document.createElement('div');
+                bar.id = 'renderProgressBar';
+                bar.style.cssText = `position:absolute;top:0;left:0;height:3px;background:linear-gradient(90deg,#50505a,#a8a8b2);z-index:1000;transition:width 0.2s;width:0%;border-radius:0 2px 2px 0;`;
+                const header = document.querySelector('.chat-header');
+                if (header) header.style.position = 'relative';
+                const mainContent = document.querySelector('.main-content');
+                if (mainContent) mainContent.insertBefore(bar, mainContent.firstChild);
+            }
+            bar.style.width = total > 0 ? `${(current / total * 100)}%` : '0%';
+        }
+
+        function updateRenderProgress(current, total, batchNum, totalBatches) {
+            const bar = document.getElementById('renderProgressBar');
+            if (bar) bar.style.width = `${(current / total * 100)}%`;
+        }
+
+        function hideRenderProgress() {
+            const bar = document.getElementById('renderProgressBar');
+            if (bar) {
+                bar.style.opacity = '0';
+                setTimeout(() => bar.remove(), 300);
+            }
+        }
+
+        // ==================== 虚拟化DOM卸载引擎 ====================
+        function setupVirtualUnloading(container) {
+            if (!('IntersectionObserver' in window)) return;
+            
+            // 断开旧观察器
+            if (virtualObserver) virtualObserver.disconnect();
+            
+            const margin = `${RENDER_CONFIG.preloadMargin}px 0px ${RENDER_CONFIG.unloadMargin}px 0px`;
+            
+            virtualObserver = new IntersectionObserver((entries) => {
+                requestAnimationFrame(() => {
+                    entries.forEach(entry => {
+                        const el = entry.target;
+                        const index = parseInt(el.dataset.index);
+                        
+                        if (entry.isIntersecting) {
+                            // 进入视口 — 恢复内容
+                            if (el.classList.contains('unloaded')) {
+                                restoreMessageContent(el, index);
+                            }
+                            el.dataset.visible = 'true';
+                        } else {
+                            // 离开视口 — 卸载内容
+                            if (!el.classList.contains('unloaded')) {
+                                unloadMessageContent(el, index);
+                            }
+                            el.dataset.visible = 'false';
+                        }
+                    });
+                    
+                    // 维护最大缓存数量
+                    enforceCacheLimit(container);
+                });
+            }, {
+                root: container,
+                rootMargin: margin,
+                threshold: 0
+            });
+            
+            // 开始观察所有消息
+            container.querySelectorAll('.message').forEach(msg => {
+                virtualObserver.observe(msg);
+            });
+        }
+
+        // 卸载单条消息内容（保留外壳）
+        function unloadMessageContent(el, index) {
+            const contentEl = el.querySelector('.message-content');
+            if (!contentEl) return;
+            
+            // 缓存HTML
+            unloadedMessages.set(index, contentEl.innerHTML);
+            
+            // 保留高度占位，清空内容
+            const height = el.offsetHeight;
+            el.style.minHeight = height + 'px';
+            contentEl.innerHTML = '<div style="color:var(--text-muted);padding:20px;text-align:center;">[内容已卸载]</div>';
+            el.classList.add('unloaded');
+        }
+
+        // 恢复单条消息内容
+        function restoreMessageContent(el, index) {
+            const cached = unloadedMessages.get(index);
+            if (!cached) return;
+            
+            const contentEl = el.querySelector('.message-content');
+            if (contentEl) {
+                contentEl.innerHTML = cached;
+                el.style.minHeight = '';
+                el.classList.remove('unloaded');
+                
+                // 重新处理后处理
+                restoreLaTeXForElement(contentEl);
+                highlightCodeBlocks(contentEl);
+                
+                // 重新渲染该消息的公式
+                if (typeof renderMathInElement !== 'undefined') {
+                    renderMathInElement(contentEl, {
+                        delimiters: [
+                            {left: '$$', right: '$$', display: true},
+                            {left: '$', right: '$', display: false},
+                            {left: '\\[', right: '\\]', display: true},
+                            {left: '\\(', right: '\\)', display: false}
+                        ],
+                        throwOnError: false
+                    });
+                }
+            }
+            
+            unloadedMessages.delete(index);
+        }
+
+        // 强制限制缓存大小
+        function enforceCacheLimit(container) {
+            if (unloadedMessages.size <= RENDER_CONFIG.maxCachedMessages) return;
+            
+            // 超出限制时，移除最老的缓存
+            const excess = unloadedMessages.size - RENDER_CONFIG.maxCachedMessages;
+            let count = 0;
+            for (const key of unloadedMessages.keys()) {
+                if (count >= excess) break;
+                unloadedMessages.delete(key);
+                count++;
+            }
+        }
+        
+        // 对单个元素进行LaTeX还原
+        function restoreLaTeXForElement(el) {
+            let html = el.innerHTML;
+            html = html.replace(/<!--LATEX-DISPLAY:([\s\S]+?)-->/g, (match, p1) => {
+                return '$$' + decodeURIComponent(p1) + '$$';
+            });
+            html = html.replace(/<!--LATEX-INLINE:([\s\S]+?)-->/g, (match, p1) => {
+                return '$' + decodeURIComponent(p1) + '$';
+            });
+            el.innerHTML = html;
+        }
+        
+        // 对单个元素进行代码高亮
+        function highlightCodeBlocks(element) {
+            if (typeof hljs !== 'undefined') {
+                element.querySelectorAll('pre').forEach(pre => {
+                    const code = pre.querySelector('code');
+                    if (code) {
+                        try {
+                            hljs.highlightElement(code);
+                        } catch(e) {}
+                    }
+                    
+                    // 添加复制按钮（如果还没有的话）
+                    if (!pre.querySelector('.code-copy-btn')) {
+                        const btn = document.createElement('button');
+                        btn.className = 'code-copy-btn';
+                        btn.textContent = '复制';
+                        btn.onclick = function() {
+                            const codeText = pre.textContent;
+                            navigator.clipboard.writeText(codeText).then(() => {
+                                this.textContent = '已复制';
+                                this.classList.add('copied');
+                                setTimeout(() => {
+                                    this.textContent = '复制';
+                                    this.classList.remove('copied');
+                                }, 2000);
+                            }).catch(err => {
+                                console.error('复制失败:', err);
+                            });
+                        };
+                        pre.appendChild(btn);
+                    }
+                });
+            }
+        }
+        
+        // Protect LaTeX: 使用 HTML 注释包裹 LaTeX 公式
+        function protectLaTeX(content) {
+            // 保护 $$...$$
+            content = content.replace(/\$\$([\s\S]+?)\$\$/g, (match, p1) => {
+                return `<!--LATEX-DISPLAY:${encodeURIComponent(p1)}-->`;
+            });
+            // 保护 $...$
+            content = content.replace(/(?<!\$)\$([^\$]+?)\$(?!\$)/g, (match, p1) => {
+                return `<!--LATEX-INLINE:${encodeURIComponent(p1)}-->`;
+            });
+            return content;
+        }
+        
+        // Restore LaTeX: 从 HTML 注释恢复
+        function restoreLaTeX() {
+            document.querySelectorAll('.message-content').forEach(el => {
+                let html = el.innerHTML;
+                // 恢复显示公式
+                html = html.replace(/<!--LATEX-DISPLAY:([\s\S]+?)-->/g, (match, p1) => {
+                    return '$$' + decodeURIComponent(p1) + '$$';
+                });
+                // 恢复行内公式
+                html = html.replace(/<!--LATEX-INLINE:([\s\S]+?)-->/g, (match, p1) => {
+                    return '$' + decodeURIComponent(p1) + '$';
+                });
+                el.innerHTML = html;
+            });
+        }
+        
+        // Update header
+        function updateHeader() {
+            const title = chatData?.[0]?.title || chatData?.title || '未命名对话';
+            document.getElementById('chatTitle').textContent = title;
+            
+            const msgCount = messages.length;
+            document.getElementById('msgCount').textContent = `${msgCount} 条消息`;
+            
+            const date = messages.length > 0 && messages[0].timestamp 
+                ? new Date(messages[0].timestamp * 1000).toLocaleDateString('zh-CN')
+                : '';
+            document.getElementById('chatDate').textContent = date;
+            
+            // Show model info
+            const modelBadge = document.getElementById('modelBadge');
+            const model = extractChatModel();
+            if (model) {
+                modelBadge.textContent = formatModelName(model);
+                modelBadge.style.display = 'inline-block';
+            } else {
+                modelBadge.style.display = 'none';
+            }
+            
+            document.getElementById('chatMeta').style.display = 'flex';
+        }
+        
+        // Toggle sidebar collapse
+        function toggleSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            const isMobile = window.innerWidth <= 768;
+            
+            if (isMobile) {
+                // 移动端：使用 open 类控制抽屉
+                sidebar.classList.toggle('open');
+                if (overlay) {
+                    overlay.classList.toggle('show');
+                }
+                // 切换 body 类名用于按钮图标
+                document.body.classList.toggle('sidebar-open', sidebar.classList.contains('open'));
+            } else {
+                // 桌面端：使用 collapsed 类
+                sidebar.classList.toggle('collapsed');
+                
+                // Save state to localStorage
+                const isCollapsed = sidebar.classList.contains('collapsed');
+                safeStorage.set('sidebarCollapsed', isCollapsed);
+            }
+        }
+        
+        // Close sidebar (for mobile)
+        function closeSidebar() {
+            const sidebar = document.getElementById('sidebar');
+            const overlay = document.getElementById('sidebarOverlay');
+            
+            sidebar.classList.remove('open');
+            if (overlay) {
+                overlay.classList.remove('show');
+            }
+            // 移除 body 类名
+            document.body.classList.remove('sidebar-open');
+        }
+        
+        // Restore sidebar state on load
+        function restoreSidebarState() {
+            const sidebar = document.getElementById('sidebar');
+            const isMobile = window.innerWidth <= 768;
+            
+            if (!isMobile) {
+                const isCollapsed = safeStorage.get('sidebarCollapsed') === 'true';
+                if (isCollapsed) {
+                    sidebar.classList.add('collapsed');
+                }
+            }
+        }
+        
+        // Handle window resize with debounce
+        let resizeTimeout;
+        window.addEventListener('resize', () => {
+            clearTimeout(resizeTimeout);
+            resizeTimeout = setTimeout(() => {
+                const sidebar = document.getElementById('sidebar');
+                const overlay = document.getElementById('sidebarOverlay');
+                const isMobile = window.innerWidth <= 768;
+                
+                if (!isMobile) {
+                    // 切换到桌面端：移除移动端类
+                    sidebar.classList.remove('open');
+                    if (overlay) {
+                        overlay.classList.remove('show');
+                    }
+                } else {
+                    // 切换到移动端：移除桌面端 collapsed 类
+                    sidebar.classList.remove('collapsed');
+                }
+            }, 100);
+        });
+        
+        // Extract model from chat data
+        function extractChatModel() {
+            // Try to get model from first message
+            if (messages.length > 0) {
+                for (let msg of messages) {
+                    if (msg.model) return msg.model;
+                }
+            }
+            
+            // Try to get from chatData
+            if (chatData) {
+                const data = Array.isArray(chatData) ? chatData[0] : chatData;
+                if (data.model) return data.model;
+                if (data.models && data.models.length > 0) return data.models[0];
+            }
+            
+            return null;
+        }
+        
+        // Format model name for display
+        function formatModelName(model) {
+            if (!model) return '';
+            
+            // Common model name mappings
+            const modelMap = {
+                'gpt-4': 'GPT-4',
+                'gpt-4-turbo': 'GPT-4 Turbo',
+                'gpt-3.5-turbo': 'GPT-3.5',
+                'claude-3-opus': 'Claude 3 Opus',
+                'claude-3-sonnet': 'Claude 3 Sonnet',
+                'claude-3-haiku': 'Claude 3 Haiku',
+                'gemini-pro': 'Gemini Pro',
+                'gemini-ultra': 'Gemini Ultra',
+                'qwen-turbo': '通义千问 Turbo',
+                'qwen-plus': '通义千问 Plus',
+                'qwen-max': '通义千问 Max',
+                'qwen3.5-plus': '通义千问 3.5 Plus',
+                'kimi-chat': 'Kimi Chat',
+                'kimi-k1': 'Kimi K1',
+                'ernie-bot': '文心一言',
+                'ernie-bot-turbo': '文心一言 Turbo',
+                'chatglm-pro': 'ChatGLM Pro',
+                'chatglm-turbo': 'ChatGLM Turbo',
+                'deepseek-chat': 'DeepSeek Chat',
+                'deepseek-reasoner': 'DeepSeek R1',
+                'deepseek-coder': 'DeepSeek Coder'
+            };
+            
+            return modelMap[model] || model;
+        }
+        
+        // Debounce utility
+        function debounce(func, wait) {
+            let timeout;
+            return function executedFunction(...args) {
+                const later = () => {
+                    clearTimeout(timeout);
+                    func(...args);
+                };
+                clearTimeout(timeout);
+                timeout = setTimeout(later, wait);
+            };
+        }
+        
+        // Setup search
+        function setupSearch() {
+            const searchInput = document.getElementById('searchInput');
+            
+            const debouncedSearch = debounce((keyword) => {
+                if (!keyword) {
+                    clearSearch();
+                    return;
+                }
+                performSearch(keyword);
+            }, 150);
+            
+            searchInput.addEventListener('input', (e) => {
+                const keyword = e.target.value.trim().toLowerCase();
+                debouncedSearch(keyword);
+            });
+            
+            searchInput.addEventListener('keydown', (e) => {
+                if (e.key === 'Enter') {
+                    navigateSearch(1);
+                }
+            });
+        }
+        
+        // Perform search
+        function performSearch(keyword) {
+            searchResults = [];
+            currentSearchIndex = -1;
+            
+            // Search in messages
+            messages.forEach((msg, index) => {
+                if (msg.content && msg.content.toLowerCase().includes(keyword)) {
+                    searchResults.push(index);
+                }
+            });
+            
+            // Update stats
+            const stats = document.getElementById('searchStats');
+            if (searchResults.length > 0) {
+                stats.textContent = `找到 ${searchResults.length} 个结果`;
+                stats.classList.add('active');
+                
+                // Highlight in messages
+                highlightSearch(keyword);
+                
+                // Navigate to first result
+                navigateSearch(1);
+            } else {
+                stats.textContent = '无搜索结果';
+                stats.classList.add('active');
+            }
+            
+            // Highlight in TOC
+            document.querySelectorAll('.toc-item').forEach((item, index) => {
+                if (searchResults.includes(index)) {
+                    item.style.background = '#fff3cd';
+                } else {
+                    item.style.background = '';
+                }
+            });
+        }
+        
+        // Highlight search results using text nodes (better performance, no innerHTML)
+        function highlightSearch(keyword) {
+            const container = document.getElementById('messagesContainer');
+            const regex = new RegExp(`(${escapeRegex(keyword)})`, 'gi');
+            
+            container.querySelectorAll('.message-content').forEach((el, index) => {
+                if (searchResults.includes(index)) {
+                    highlightTextNodes(el, regex);
+                }
+            });
+        }
+        
+        // Recursively highlight text nodes
+        function highlightTextNodes(node, regex) {
+            if (node.nodeType === Node.TEXT_NODE) {
+                const text = node.textContent;
+                const matches = text.match(regex);
+                if (matches) {
+                    const parts = text.split(regex);
+                    const fragment = document.createDocumentFragment();
+                    parts.forEach((part, i) => {
+                        if (part) {
+                            if (regex.test(part)) {
+                                const span = document.createElement('span');
+                                span.className = 'highlight';
+                                span.textContent = part;
+                                fragment.appendChild(span);
+                            } else {
+                                fragment.appendChild(document.createTextNode(part));
+                            }
+                        }
+                    });
+                    node.parentNode.replaceChild(fragment, node);
+                }
+            } else if (node.nodeType === Node.ELEMENT_NODE && !node.classList.contains('highlight')) {
+                Array.from(node.childNodes).forEach(child => highlightTextNodes(child, regex));
+            }
+        }
+        
+        // Clear search
+        function clearSearch() {
+            searchResults = [];
+            currentSearchIndex = -1;
+            document.getElementById('searchStats').classList.remove('active');
+            
+            // Remove highlights by replacing highlight spans with their text content
+            document.querySelectorAll('.highlight').forEach(el => {
+                const textNode = document.createTextNode(el.textContent);
+                el.parentNode.replaceChild(textNode, el);
+            });
+            
+            // Normalize text nodes to merge adjacent ones
+            document.getElementById('messagesContainer').normalize();
+            
+            document.querySelectorAll('.toc-item').forEach(item => {
+                item.style.background = '';
+            });
+        }
+        
+        // Navigate search results
+        function navigateSearch(direction) {
+            if (searchResults.length === 0) return;
+            
+            currentSearchIndex += direction;
+            
+            if (currentSearchIndex >= searchResults.length) {
+                currentSearchIndex = 0;
+            } else if (currentSearchIndex < 0) {
+                currentSearchIndex = searchResults.length - 1;
+            }
+            
+            const targetIndex = searchResults[currentSearchIndex];
+            scrollToMessage(targetIndex);
+            
+            // Update stats
+            document.getElementById('searchStats').textContent = 
+                `${currentSearchIndex + 1} / ${searchResults.length}`;
+        }
+        
+        // Escape regex
+        function escapeRegex(string) {
+            return string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        }
+        
+        // Scroll to message
+        function scrollToMessage(index) {
+            const element = document.getElementById(`message-${index}`);
+            if (!element) return;
+            
+            const container = document.getElementById('messagesContainer');
+            
+            // 使用 offsetTop 直接计算（相对于 offsetParent，即 .messages-container）
+            // 这是最可靠的方法，不受缩放、transform 等影响
+            const targetScroll = element.offsetTop - 60;
+            
+            // 平滑滚动到目标位置
+            container.scrollTo({
+                top: targetScroll,
+                behavior: 'smooth'
+            });
+            
+            // Update active state
+            document.querySelectorAll('.toc-item').forEach(item => {
+                item.classList.remove('active');
+            });
+            
+            const tocItem = document.querySelector(`.toc-item[data-index="${index}"]`);
+            if (tocItem) {
+                tocItem.classList.add('active');
+                // 移除目录项的自动滚动，避免干扰
+                // tocItem.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+            }
+            
+            // 移动端：点击目录后关闭侧边栏
+            if (window.innerWidth <= 768) {
+                closeSidebar();
+            }
+        }
+        
+        // Scroll to top/bottom
+        function scrollToTop() {
+            document.getElementById('messagesContainer').scrollTop = 0;
+        }
+        
+        function scrollToBottom() {
+            const container = document.getElementById('messagesContainer');
+            container.scrollTop = container.scrollHeight;
+        }
+        
+        // Render math
+        function renderMath() {
+            const container = document.getElementById('messagesContainer');
+            if (typeof renderMathInElement !== 'undefined' && container) {
+                console.log('renderMath: 开始渲染 KaTeX');
+                renderMathInElement(container, {
+                    delimiters: [
+                        {left: '$$', right: '$$', display: true},
+                        {left: '$', right: '$', display: false},
+                        {left: '\\[', right: '\\]', display: true},
+                        {left: '\\(', right: '\\)', display: false}
+                    ],
+                    throwOnError: false
+                });
+                console.log('renderMath: KaTeX 渲染完成');
+            } else {
+                console.warn('renderMath: renderMathInElement 或 container 不存在');
+            }
+        }
+        
+        // Loading screen
+        function showLoading() {
+            document.getElementById('loadingScreen').classList.remove('hidden');
+            document.getElementById('appContainer').style.opacity = '0';
+        }
+        
+        function hideLoading() {
+            document.getElementById('loadingScreen').classList.add('hidden');
+            document.getElementById('appContainer').style.opacity = '1';
+        }
+        
+        // ==================== PC端悬浮笔记窗功能 ====================
+        (function initFloatingNoteWidget() {
+            const widget = document.getElementById('floatingNoteWidget');
+            const header = document.getElementById('noteWidgetHeader');
+            const toggle = document.getElementById('noteWidgetToggle');
+            const textarea = document.getElementById('noteWidgetTextarea');
+            
+            if (!widget || !header) return;
+            
+            // 从localStorage恢复笔记内容
+            const savedNote = safeStorage.get('floatingNoteContent');
+            if (savedNote) {
+                textarea.value = savedNote;
+            }
+            
+            // 自动保存笔记内容
+            textarea.addEventListener('input', () => {
+                safeStorage.set('floatingNoteContent', textarea.value);
+            });
+            
+            // 收起/展开功能
+            toggle.addEventListener('click', (e) => {
+                e.stopPropagation();
+                const isCollapsed = widget.classList.toggle('collapsed');
+                toggle.textContent = isCollapsed ? '+' : '−';
+                
+                if (isCollapsed) {
+                    // 收起时：移动到底部，确保标题栏可见
+                    widget.style.left = '';
+                    widget.style.top = '';
+                    widget.style.right = '20px';
+                    widget.style.bottom = '20px';
+                } else {
+                    // 展开时：恢复用户拖拽的位置（如果有）
+                    const savedLeft = safeStorage.get('noteWidgetLeft');
+                    const savedTop = safeStorage.get('noteWidgetTop');
+                    if (savedLeft && savedTop) {
+                        widget.style.left = savedLeft + 'px';
+                        widget.style.top = savedTop + 'px';
+                        widget.style.right = 'auto';
+                        widget.style.bottom = 'auto';
+                    }
+                }
+            });
+            
+            // 拖拽功能
+            let isDragging = false;
+            let startX, startY, startLeft, startTop;
+            
+            header.addEventListener('mousedown', (e) => {
+                if (e.target === toggle) return;
+                
+                isDragging = true;
+                widget.classList.add('dragging');
+                
+                // 如果处于收起状态，临时展开以获取正确位置
+                const wasCollapsed = widget.classList.contains('collapsed');
+                if (wasCollapsed) {
+                    widget.classList.remove('collapsed');
+                    toggle.textContent = '−';
+                }
+                
+                startX = e.clientX;
+                startY = e.clientY;
+                
+                const rect = widget.getBoundingClientRect();
+                startLeft = rect.left;
+                startTop = rect.top;
+                
+                // 转换为left/top定位
+                widget.style.left = startLeft + 'px';
+                widget.style.top = startTop + 'px';
+                widget.style.right = 'auto';
+                widget.style.bottom = 'auto';
+                
+                e.preventDefault();
+            });
+            
+            document.addEventListener('mousemove', (e) => {
+                if (!isDragging) return;
+                
+                const deltaX = e.clientX - startX;
+                const deltaY = e.clientY - startY;
+                
+                let newLeft = startLeft + deltaX;
+                let newTop = startTop + deltaY;
+                
+                // 限制在屏幕内
+                const windowWidth = window.innerWidth;
+                const windowHeight = window.innerHeight;
+                const widgetWidth = 280;
+                const headerHeight = 40;
+                
+                // 最小位置
+                newLeft = Math.max(10, newLeft);
+                newTop = Math.max(10, newTop);
+                
+                // 最大位置 - 确保收起后标题栏可见
+                newLeft = Math.min(windowWidth - widgetWidth - 10, newLeft);
+                newTop = Math.min(windowHeight - headerHeight - 10, newTop);
+                
+                widget.style.left = newLeft + 'px';
+                widget.style.top = newTop + 'px';
+            });
+            
+            document.addEventListener('mouseup', () => {
+                if (isDragging) {
+                    isDragging = false;
+                    widget.classList.remove('dragging');
+                    
+                    // 保存位置
+                    const left = parseInt(widget.style.left, 10);
+                    const top = parseInt(widget.style.top, 10);
+                    if (!isNaN(left) && !isNaN(top)) {
+                        safeStorage.set('noteWidgetLeft', left);
+                        safeStorage.set('noteWidgetTop', top);
+                    }
+                }
+            });
+        })();
+        
+        // 清空笔记
+        function clearNoteWidget() {
+            const textarea = document.getElementById('noteWidgetTextarea');
+            if (textarea) {
+                textarea.value = '';
+                safeStorage.remove('floatingNoteContent');
+            }
+        }
+        
+        // 复制笔记到剪贴板
+        let copyTimeout;
+        async function copyNoteWidget(event) {
+            const textarea = document.getElementById('noteWidgetTextarea');
+            if (textarea && textarea.value) {
+                try {
+                    // 检查 Clipboard API 是否可用
+                    if (navigator.clipboard && navigator.clipboard.writeText) {
+                        await navigator.clipboard.writeText(textarea.value);
+                    } else {
+                        // 降级方案：使用 execCommand
+                        textarea.select();
+                        document.execCommand('copy');
+                    }
+                    // 临时提示
+                    const btn = event.target;
+                    const originalText = btn.textContent;
+                    btn.textContent = '已复制!';
+                    clearTimeout(copyTimeout);
+                    copyTimeout = setTimeout(() => {
+                        btn.textContent = originalText;
+                    }, 1500);
+                } catch (err) {
+                    console.error('复制失败:', err);
+                    alert('复制失败，请手动复制');
+                }
+            }
+        }
+    </script>
+</body>
+</html>

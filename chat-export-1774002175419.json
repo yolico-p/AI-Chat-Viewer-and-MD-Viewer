@@ -1,0 +1,11 @@
+{
+    "title": "AI Chat Viewer 功能说明",
+    "messages": [
+        {
+            "id": "1",
+            "role": "assistant",
+            "content": "# AI Chat Viewer\n\nAI Chat Viewer 是一个用于查看 AI 对话导出文件的工具，支持多种格式的聊天记录浏览。\n\n## 核心功能\n\n### 文件加载\n- 支持 .json、.md、.markdown、.txt 扩展名\n\n### 对话展示\n- 用户/AI 消息分开展示\n- Markdown 内容渲染\n- LaTeX 数学公式渲染（KaTeX）\n\n### 侧边栏导航\n- 对话列表目录\n- 搜索关键词定位\n- 点击跳转指定消息\n\n### 悬浮笔记\n- 可拖拽笔记",
+            "timestamp": null
+        }
+    ]
+}
